@@ -1,0 +1,16 @@
+Package: TECmakeR
+Type: Package
+Title: Produce and Validate ITGS Trade by Enterprise Characteristics (TEC) Datasets
+Version: 0.0.0.9000
+Description: Tools to build the Eurostat ITGS_TEC breakdowns (B1-B11) from an
+    enterprise-level base table, fill all required combinations, validate them
+    against the Eurostat rules and apply secondary confidentiality.
+    Configuration (code lists, priorities) is read from the DSD Matrix that
+    Eurostat delivers every year.
+License: file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: dplyr (>= 1.2.0), tidyr, readxl, glue, rlang, data.table, tibble
+Suggests: testthat (>= 3.0.0), data.table, gtools, writexl
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1

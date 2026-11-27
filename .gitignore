@@ -1,0 +1,65 @@
+# History files
+.Rhistory
+.Rapp.history
+
+# Session data
+.RData
+.RDataTmp
+.Ruserdata
+
+# User-specific files
+.Ruserdata
+
+# RStudio files
+.Rproj.user/
+
+# Output of R CMD check / build
+*.Rcheck/
+*.tar.gz
+*_cache/
+/cache/
+
+# Compiled code
+*.o
+*.so
+*.dll
+
+# knitr / R Markdown
+*_files/
+*.knit.md
+*.utf8.md
+rsconnect/
+
+# renv (keep renv.lock and renv/activate.R, ignore the library)
+renv/library/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/python/
+renv/sandbox/
+renv/staging/
+
+# Package documentation built by pkgdown
+docs/
+
+# Shiny
+rsconnect/
+
+# Secrets and local config
+.Renviron
+.Renviron.local
+.env
+*.secret
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Large or generated data (adjust to your project)
+# data/raw/
+# *.rds
+# *.csv
+
+# Results folder (only for dev)
+results/

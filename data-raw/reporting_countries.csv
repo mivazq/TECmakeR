@@ -1,0 +1,42 @@
+code;name;group;currency;euro_from
+AL;Albania;EFTA&CC;ALL;
+AT;Austria;MS;EUR;
+BA;Bosnia and Herzegovina;EFTA&CC;BAM;
+BE;Belgium;MS;EUR;
+BG;Bulgaria;MS;BGN;2026
+CH;Switzerland;EFTA&CC;CHF;
+CY;Cyprus;MS;EUR;
+CZ;Czechia;MS;CZK;
+DE;Germany;MS;EUR;
+DK;Denmark;MS;DKK;
+EE;Estonia;MS;EUR;
+EL;Greece;MS;EUR;
+ES;Spain;MS;EUR;
+FI;Finland;MS;EUR;
+FR;France;MS;EUR;
+GE;Georgia;EFTA&CC;GEL;
+HR;Croatia;MS;HRK;2023
+HU;Hungary;MS;HUF;
+IE;Ireland;MS;EUR;
+IS;Iceland;EFTA&CC;ISK;
+IT;Italy;MS;EUR;
+LT;Lithuania;MS;EUR;
+LU;Luxembourg;MS;EUR;
+LV;Latvia;MS;EUR;
+MD;Moldova;EFTA&CC;MDL;
+ME;Montenegro;EFTA&CC;EUR;
+MK;North Macedonia;EFTA&CC;MKD;
+MT;Malta;MS;EUR;
+NL;Netherlands;MS;EUR;
+NO;Norway;EFTA&CC;NOK;
+PL;Poland;MS;PLN;
+PT;Portugal;MS;EUR;
+RO;Romania;MS;RON;
+SE;Sweden;MS;SEK;
+SI;Slovenia;MS;EUR;
+SK;Slovakia;MS;EUR;
+TR;Turkiye;EFTA&CC;TRY;
+UA;Ukraine;EFTA&CC;UAH;
+XI;Northern Ireland;MS;GBP;
+XK;Kosovo;EFTA&CC;EUR;
+XS;Serbia;EFTA&CC;RSD;
