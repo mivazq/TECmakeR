@@ -52,6 +52,35 @@
   invisible(out)
 }
 
+# Check that the code lists of ACTIVITY and PRODUCT in the Overview sheet are the NACE revision and
+# CPA version of the year (NACE Rev. 2 / CPA 2.1 up to 2024, NACE Rev. 2.1 / CPA 2.2 from 2025).
+# The version is read from the code list ID (CL_NACE2, CL_NACE21, CL_CPA21_PRODUCT, CL_CPA22_PRODUCT).
+# A Matrix of another year is an error; an ID that cannot be read is a warning.
+.check_matrix_year <- function(path, year) {
+  m <- as.data.frame(readxl::read_excel(path, sheet = "Overview", col_names = FALSE,
+                                        col_types = "text", .name_repair = "minimal"))
+  col <- which(vapply(m[1:3, ], function(x) any(trimws(x) == "Code list or format", na.rm = TRUE), logical(1)))[1]
+  id_of <- function(concept) trimws(m[[col]][which(trimws(m[[4]]) == concept)])[1]
+  version <- function(id, pattern) {
+    d <- sub(pattern, "\\1", id)
+    if (is.na(id) || identical(d, id)) return(NA_character_)
+    paste0(substr(d, 1, 1), if (nchar(d) > 1) paste0(".", substring(d, 2)) else "")
+  }
+  found <- c(NACE = version(id_of("ACTIVITY"), "^CL_NACE([0-9]+)$"),
+             CPA = version(id_of("PRODUCT"), "^CL_CPA([0-9]+)_PRODUCT$"))
+  expected <- c(NACE = .nace_revision_for_year(year), CPA = .cpa_version_for_year(year))
+  if (anyNA(found)) {
+    warning("Could not read the ", toString(names(found)[is.na(found)]), " version from the Overview sheet of the ",
+            "DSD Matrix file, the check of the Matrix against the year was skipped. ",
+            "Please inform the maintainer of the package.", call. = FALSE)
+    found <- found[!is.na(found)]; expected <- expected[names(found)]
+  }
+  if (!identical(unname(found), unname(expected)))
+    stop("The Matrix does not fit the year ", year, ": it uses ", paste(names(found), found, collapse = " and "),
+         " but the year needs ", paste(names(expected), expected, collapse = " and "), ".", call. = FALSE)
+  invisible(found)
+}
+
 # Format of EMBARGO_TIME given by the Matrix (one value for all breakdowns)
 .read_embargo_format <- function(path) {
   m <- as.data.frame(readxl::read_excel(path, sheet = "Matrix", col_names = FALSE,

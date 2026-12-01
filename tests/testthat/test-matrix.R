@@ -37,3 +37,19 @@ test_that("column order comes from the Matrix sheet; a Matrix of another DSD is 
   expect_equal(.read_matrix_columns(mk("ITGS_TEC")), c("DATAFLOW", "TABLE_IDENTIFIER", "FREQ"))
   expect_error(.read_matrix_columns(mk("OTHER")), "does not look like")
 })
+
+test_that("the Matrix must use the NACE revision and CPA version of the year", {
+  skip_if_not_installed("writexl")
+  ov <- function(nace, cpa) {
+    f <- tempfile(fileext = ".xlsx")
+    writexl::write_xlsx(list(Overview = data.frame(
+      a = c("Position key", NA, NA, "5", "9"), b = NA, c = NA, d = c("Concept", "ID", NA, "ACTIVITY", "PRODUCT"),
+      e = NA, f = c("Representation", "Code list or format", "ID", nace, cpa))), f, col_names = FALSE)
+    f
+  }
+  expect_silent(.check_matrix_year(ov("CL_NACE21", "CL_CPA22_PRODUCT"), 2025))
+  expect_silent(.check_matrix_year(ov("CL_NACE2", "CL_CPA21_PRODUCT"), 2024))
+  expect_error(.check_matrix_year(ov("CL_NACE21", "CL_CPA22_PRODUCT"), 2024), "does not fit the year 2024.*NACE 2\\.1.*needs NACE 2 and CPA 2\\.1")
+  expect_error(.check_matrix_year(ov("CL_NACE2", "CL_CPA21_PRODUCT"), 2025), "does not fit the year 2025")
+  expect_warning(.check_matrix_year(ov("CL_OTHER", "CL_CPA22_PRODUCT"), 2025), "Could not read the NACE version")
+})

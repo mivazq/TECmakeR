@@ -52,8 +52,10 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 * `STAT_VAL` must be positive integers (no decimals, no negatives, no zeros) in base units (e.g. USD, not millions of USD): the datasets are reported with `DECIMALS = 0` and `UNIT_MULT = 0`, which the package cannot verify for the unit.
 * Missing values in ACTIVITY_3D, NUMBER_EMPL, TYPE_CONTROL, EXPORTS_INTENSITY, NUMBER_PARTNERS
   become `_U` with a warning stating the number of observations; elsewhere they are an error.
-* All coded columns (including PRODUCT) must use codes of the Matrix.
+* All other coded columns must use codes of the Matrix.
 * ACTIVITY_3D must be valid for the NACE revision of the year (Rev. 2 up to 2024, Rev. 2.1 from 2025).
+* PRODUCT must be valid for the CPA version of the year (CPA 2.1 up to 2024, CPA 2.2 from 2025).
+* `tec_setup()` stops if the Matrix is not the one of the year: it reads the NACE revision and the CPA version from the Overview sheet and compares them with the year.
 * Helpers to create the variables from raw data: `number_empl_from_employees()`,
   `number_partners_from_count()`, `exports_intensity_from_values()`, `type_trader_from_flows()`,
   `trade_population()`, `add_nace_section()`.

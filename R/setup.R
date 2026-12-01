@@ -3,7 +3,9 @@
 #' Reads everything that depends on the year from the Matrix delivered by
 #' Eurostat: column order of the datasets, code lists, fixed variables per breakdown, activity aggregates,
 #' priorities. Group (member state or EFTA&CC) and currency of the reporting
-#' country come from [reporting_countries_table()].
+#' country come from [reporting_countries_table()]. Stops if the Matrix does not use the NACE
+#' revision and CPA version of the year (NACE Rev. 2 and CPA 2.1 up to 2024, Rev. 2.1 and CPA 2.2
+#' from 2025).
 #' @param matrix_path path to the DSD Matrix workbook.
 #' @param year reference year.
 #' @param sending_country Eurostat code of the reporting country (REF_AREA).
@@ -18,6 +20,7 @@ tec_setup <- function(matrix_path, year, sending_country) {
   codes <- .read_matrix_codes(matrix_path)
   .check_currencies(matrix_path)
   .check_countries(matrix_path)
+  .check_matrix_year(matrix_path, year)
   structure(list(
     year = as.integer(year), sending_country = sending_country,
     reporting_group = info$reporting_group, currency = info$currency, embargo_format = .read_embargo_format(matrix_path),

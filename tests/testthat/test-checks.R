@@ -26,7 +26,8 @@ test_that("NACE validity by year", {
 test_that("strict names / types / codes", {
   b <- mk(); names(b)[2] <- "ACTIVITY"; expect_error(check_base_table(b, setup), "lacks column")
   b <- mk(); b$NUMBER_EMPL <- "ZZ"; expect_error(check_base_table(b, setup), "not in the Matrix")
-  b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, setup), "PRODUCT: code\\(s\\) not in the Matrix")
+  b <- mk(); b$ACTIVITY_3D <- "A011"; expect_error(check_base_table(b, setup), "ACTIVITY_3D: 1 code\\(s\\) not valid in NACE Rev. 2.1")
+  b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, setup), "PRODUCT: 1 code\\(s\\) not valid in the CPA version of the year 2025")
   b <- mk(); b$STAT_VAL <- "5"; expect_error(check_base_table(b, setup), "numeric")
   for (v in c(5.5, 0, -3)) { b <- mk(); b$STAT_VAL <- v; expect_error(check_base_table(b, setup), "positive integers.*base units") }
   b <- mk(); b$TYPE_TRADER <- NA_character_; expect_error(check_base_table(b, setup), "Missing values")
@@ -34,6 +35,6 @@ test_that("strict names / types / codes", {
 
 test_that("no breakdown is built from a base table that fails the check", {
   b <- mk(); b$PRODUCT <- "ZZ"
-  expect_error(build_breakdowns(b, setup), "not in the Matrix")
+  expect_error(build_breakdowns(b, setup), "not valid in the CPA version")
   expect_error(build_breakdowns(mk()[, -1], setup), "lacks column")
 })
