@@ -32,17 +32,18 @@ test_that("rows come from the Matrix in DSD dimension order; missing ones are ad
   expect_error(fill_combinations(list(B1 = rbind(b, transform(b[1, ], FLOW = "Z"))), s), "not in the Matrix")
 })
 
-test_that("added combinations get OBS_VALUE 0, CONF_STATUS F, the given obs_status and embargo_time; invalid values are errors", {
+test_that("added combinations: OBS_VALUE 0, CONF_STATUS F, OBS_STATUS and EMBARGO_TIME from rules (one per cell); invalid rules are errors", {
   s <- .fake_setup(); b <- .fake_cells("B1", FLOW = "X", INDICATOR = "STAT_VAL")
-  f <- fill_combinations(list(B1 = b), s, obs_status = "E", embargo_time = as.Date("2027-01-31"))$filled$B1
+  f <- fill_combinations(list(B1 = b), s, obs_status = function(cells) ifelse(cells$FLOW == "M", "E", "A"),
+                         embargo_time = function(cells) ifelse(cells$FLOW == "M", "2027-01-31", NA))$filled$B1
   added <- f[f$FLOW != "X" | f$INDICATOR != "STAT_VAL", ]
-  expect_equal(unique(added$OBS_VALUE), 0); expect_equal(unique(added$OBS_STATUS), "E")
-  expect_equal(unique(added$CONF_STATUS), "F"); expect_equal(unique(added$EMBARGO_TIME), "2027-01-31T00:00:00")
-  expect_true(is.na(f$EMBARGO_TIME[f$FLOW == "X" & f$INDICATOR == "STAT_VAL"]))
-  expect_error(fill_combinations(list(B1 = b), s, obs_status = NA), "obs_status")
-  expect_error(fill_combinations(list(B1 = b), s, obs_status = "Z"), "not allowed in the Matrix")
-  expect_error(fill_combinations(list(B1 = b), s, embargo_time = "31.01.2027"), "time stamp")
-  expect_error(fill_combinations(list(B1 = b), s, embargo_time = c("2027-01-31", "2027-02-01")), "single value")
+  expect_equal(unique(added$OBS_VALUE), 0); expect_equal(unique(added$CONF_STATUS), "F")
+  expect_equal(paste(added$FLOW, added$OBS_STATUS)[added$FLOW %in% c("M", "X")] |> unique(), c("X A", "M E"))
+  expect_equal(unique(added$EMBARGO_TIME[added$FLOW == "M"]), "2027-01-31T00:00:00")   # same for all indicators of the cell
+  expect_true(all(is.na(f$EMBARGO_TIME[f$FLOW != "M"])))
+  expect_error(fill_combinations(list(B1 = b), s, obs_status = "A"), "must be a function")
+  expect_error(fill_combinations(list(B1 = b), s, obs_status = function(cells) "Z"), "not allowed in the Matrix")
+  expect_error(fill_combinations(list(B1 = b), s, embargo_time = function(cells) "31.01.2027"), "time stamp")
 })
 
 test_that("B11: TRDR for PI is optional: rows present are kept, none is added or removed", {
