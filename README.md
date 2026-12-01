@@ -58,7 +58,7 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 * `tec_setup()` stops if the Matrix is not the one of the year: it reads the NACE revision and the CPA version from the Overview sheet and compares them with the year.
 * Helpers to create the variables from raw data: `number_empl_from_employees()`,
   `number_partners_from_count()`, `exports_intensity_from_values()`, `type_trader_from_flows()`,
-  `trade_population()`, `add_nace_section()`.
+  `trade_population()`, `add_nace_section()`, `product_from_cpa()` (CPA division to the PRODUCT code of the Matrix: use it where you create PRODUCT, so the base table keeps the final codes).
 
 ## Notes
 
@@ -77,6 +77,7 @@ R code (`R/`):
 * `matrix.R`: reads the Eurostat Matrix workbook (allowed codes, layout) and checks its countries and currencies against the internal tables.
 * `variables.R`: derived variables (class bands, type trader, trade population BR/PI/NCL, `is_BRM`).
 * `nace.R`: NACE section lookup and revision handling.
+* `cpa.R`: `product_from_cpa()`, from CPA division to the PRODUCT code of the Matrix.
 * `activity.R`: activity aggregates and mapping (3-digit up to the aggregates).
 * `checks.R`: `check_base_table()`, the input checks on the base table.
 * `rows.R`: row generator (rows, DSD dimension order, DATAFLOW) used by `fill_combinations()`.
@@ -85,7 +86,7 @@ R code (`R/`):
 * `priority.R`: priority tiers for secondary confidentiality (generic, activity, and the combined `.build_priority()`).
 * `engine.R`: rulebook reading and rule compilation; validation (`.run_validation()`, `.run_rule()`, `.check_ct()`); CONF constraints and the secondary step (`.fix_secondary_confidentiality()`, including the cleanup of redundant flags); overlap and propagation checks; dataset order.
 * `pipeline.R`: `run_validation_pipeline()` and saving the results and datasets.
-* `sysdata.rda`: internal data (NACE structure, reporting countries). Do not edit it by hand: change the CSVs in `data-raw/` and run `Rscript data-raw/build_sysdata.R` from the package root.
+* `sysdata.rda`: internal data (NACE and CPA structure, reporting countries). Do not edit it by hand: change the CSVs in `data-raw/` and run `Rscript data-raw/build_sysdata.R` from the package root.
 
 Other folders:
 * `data-raw/`: source tables for `sysdata.rda` and the script that builds it (not part of the installed package).
