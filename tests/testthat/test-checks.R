@@ -13,10 +13,11 @@ mk <- function() data.frame(entid = "1", ACTIVITY_3D = "C101", NUMBER_EMPL = "EL
   EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", NUMBER_PARTNERS = "P1", TRADE_POPULATION = "BR",
   is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE", geo_area = "A", eco_area = "B",
   PRODUCT = "P", STAT_VAL = 5, stringsAsFactors = FALSE)
-test_that("NA -> _U warns with count", {
+test_that("missing values are an error, nothing is modified", {
   b <- mk(); b$NUMBER_EMPL <- NA_character_
-  expect_warning(r <- check_base_table(b, setup), "1 of 1 observations")
-  expect_equal(r$NUMBER_EMPL, "_U")
+  expect_error(check_base_table(b, setup), "Missing values are not allowed.*NUMBER_EMPL \\(1\\)")
+  b <- mk(); b$STAT_VAL <- NA_real_
+  expect_error(check_base_table(b, setup), "Missing values are not allowed.*STAT_VAL")
 })
 test_that("NACE validity by year", {
   b <- mk(); b$ACTIVITY_3D <- "G451"
@@ -30,7 +31,6 @@ test_that("strict names / types / codes", {
   b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, setup), "PRODUCT: 1 code\\(s\\) not valid in the CPA version of the year 2025")
   b <- mk(); b$STAT_VAL <- "5"; expect_error(check_base_table(b, setup), "numeric")
   for (v in c(5.5, 0, -3)) { b <- mk(); b$STAT_VAL <- v; expect_error(check_base_table(b, setup), "positive integers.*base units") }
-  b <- mk(); b$TYPE_TRADER <- NA_character_; expect_error(check_base_table(b, setup), "Missing values")
 })
 
 test_that("no breakdown is built from a base table that fails the check", {

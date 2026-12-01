@@ -1,23 +1,32 @@
 # Helpers that turn raw enterprise information into the Eurostat codes ---------
 # All helpers take plain numeric input (never factors/strings) and return a
-# character vector of final Eurostat codes. NA / unusable input -> "_U".
+# character vector of final Eurostat codes. NA / unusable input -> "_U"; the
+# missing values set to "_U" are reported with a warning stating their number.
 
-.classify <- function(x, breaks, labels, closed_right = FALSE) {
+# Set the NA of a character vector to "_U", warning with the count
+.na_to_u <- function(x, what) {
+  n <- sum(is.na(x))
+  if (n > 0) {
+    warning(sprintf("%s: %d missing value(s) set to '_U'.", what, n), call. = FALSE)
+    x[is.na(x)] <- "_U"
+  }
+  x
+}
+
+.classify <- function(x, breaks, labels, what, closed_right = FALSE) {
   if (!is.numeric(x)) stop("Input must be numeric, got ", class(x)[1], call. = FALSE)
   out <- as.character(cut(x, breaks = breaks, labels = labels, right = closed_right))
-  out[is.na(out)] <- "_U"
-  out
+  out[is.na(out) & !is.na(x)] <- "_U"                 # out of range: unknown
+  .na_to_u(out, what)                                  # NA input: unknown, reported
 }
 
 #' NUMBER_EMPL class from the raw number of employees
 #'
-#' NA and 0 employees give `_U`. Classes: ELT10 (<10), E10T49, E50T249, EGE250.
+#' NA and 0 employees give `_U` (NA with a warning stating their number). Classes: ELT10 (<10), E10T49, E50T249, EGE250.
 #' @param employees numeric vector.
 #' @export
 number_empl_from_employees <- function(employees) {
-  out <- .classify(employees, c(1, 10, 50, 250, Inf), c("ELT10", "E10T49", "E50T249", "EGE250"))
-  out[!is.na(employees) & employees < 0] <- "_U"
-  out
+  .classify(employees, c(1, 10, 50, 250, Inf), c("ELT10", "E10T49", "E50T249", "EGE250"), "NUMBER_EMPL")
 }
 
 #' NUMBER_PARTNERS class from the number of distinct partner countries
@@ -25,7 +34,7 @@ number_empl_from_employees <- function(employees) {
 #' @export
 number_partners_from_count <- function(n_partners) {
   .classify(n_partners, c(1, 2, 3, 6, 10, 15, 20, Inf),
-            c("P1", "P2", "P3T5", "P6T9", "P10T14", "P15T19", "PGE20"))
+            c("P1", "P2", "P3T5", "P6T9", "P10T14", "P15T19", "PGE20"), "NUMBER_PARTNERS")
 }
 
 #' EXPORTS_INTENSITY class from exports and turnover
@@ -39,7 +48,7 @@ exports_intensity_from_values <- function(exports, turnover) {
   if (!is.numeric(exports) || !is.numeric(turnover))
     stop("`exports` and `turnover` must be numeric.", call. = FALSE)
   share <- exports / turnover * 100
-  share <- dplyr::replace_when(share,
+  share <- replace_when(share,
     exports == 0 ~ 0,
     exports > 0 & is.na(turnover) ~ NA_real_,
     exports > turnover ~ 100)
@@ -49,8 +58,7 @@ exports_intensity_from_values <- function(exports, turnover) {
   out[!is.na(share) & share == 0] <- "PC0"
   out[!is.na(share) & share > 0 & share < 25] <- "PC0T24"
   out[!is.na(share) & share >= 75] <- "PC_GE75"
-  out[is.na(share)] <- "_U"
-  out
+  .na_to_u(out, "EXPORTS_INTENSITY")
 }
 
 #' TYPE_TRADER from the flows an enterprise has

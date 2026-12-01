@@ -15,28 +15,21 @@
 #'   are an error.
 #' @param setup a [tec_setup()] object: its year gives the CPA version (2.1 up to 2024, 2.2 from
 #'   2025) and its Matrix the PRODUCT codes.
-#' @return character vector of PRODUCT codes, one per element of `division`.
+#' @return character vector of PRODUCT codes, one per element of `division`. `_U` stays `_U`; `NA`
+#'   becomes `_U` with a warning stating how many were set.
 #' @export
 product_from_cpa <- function(division, setup) {
-  version <- .cpa_version_for_year(setup$year)
-  ref <- cpa_structure[cpa_structure$version == version, ]
-  d <- toupper(trimws(as.character(division)))
-  bad_format <- is.na(d) | !grepl("^[A-Z]?[0-9]{2}$", d)
-  if (any(bad_format)) stop("Divisions must have two digits, optionally preceded by the section letter: ",
-                            toString(unique(division[bad_format])), call. = FALSE)
-  num <- sub("^[A-Z]", "", d)
-  given <- ifelse(grepl("^[A-Z]", d), substr(d, 1, 1), NA_character_)
-  sec <- ref$section[match(num, ref$division)]
-  if (anyNA(sec)) stop("Division(s) not existing in CPA ", version, ": ", toString(unique(division[is.na(sec)])),
-                       ". Please make sure the year of the setup is correct.", call. = FALSE)
-  wrong <- !is.na(given) & given != sec
-  if (any(wrong)) stop("Section letter does not match the division in CPA ", version, ": ",
-                       toString(unique(division[wrong])), call. = FALSE)
-  map <- .product_map(setup$codes$PRODUCT, ref)
-  out <- unname(map[paste0(sec, num)])
-  if (anyNA(out)) stop("No PRODUCT code in the Matrix for division(s): ",
-                       toString(unique(division[is.na(out)])), call. = FALSE)
-  out
+  ref <- cpa_structure[cpa_structure$version == .cpa_version_for_year(setup$year), ]
+  division <- as.character(division)
+  out <- rep(NA_character_, length(division))
+  keep_u <- !is.na(division) & division == "_U"
+  out[keep_u] <- "_U"
+  todo <- !is.na(division) & !keep_u
+  key <- .section_letter(division[todo], "cpa", setup)
+  out[todo] <- unname(.product_map(setup$codes$PRODUCT, ref)[key])
+  if (anyNA(out[todo])) stop("No PRODUCT code in the Matrix for division(s): ",
+                             toString(unique(division[todo][is.na(out[todo])])), call. = FALSE)
+  .na_to_u(out, "PRODUCT")
 }
 
 # PRODUCT code of every division (section letter + two digits) of a CPA version: own code of the division,

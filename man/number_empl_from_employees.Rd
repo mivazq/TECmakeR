@@ -10,5 +10,5 @@ number_empl_from_employees(employees)
 \item{employees}{numeric vector.}
 }
 \description{
-NA and 0 employees give `_U`. Classes: ELT10 (<10), E10T49, E50T249, EGE250.
+NA and 0 employees give `_U` (NA with a warning stating their number). Classes: ELT10 (<10), E10T49, E50T249, EGE250.
 }

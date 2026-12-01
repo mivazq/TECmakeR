@@ -50,15 +50,15 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 * Trader id (`entid`) of private individuals / non-resident traders / missing ids must make the
   number of distinct `entid` equal the number of traders (e.g. `PI_<postcode>`, `NRT_<postcode>`, `U_<postcode>`: one trader per postcode and population).
 * `STAT_VAL` must be positive integers (no decimals, no negatives, no zeros) in base units (e.g. USD, not millions of USD): the datasets are reported with `DECIMALS = 0` and `UNIT_MULT = 0`, which the package cannot verify for the unit.
-* Missing values in ACTIVITY_3D, NUMBER_EMPL, TYPE_CONTROL, EXPORTS_INTENSITY, NUMBER_PARTNERS
-  become `_U` with a warning stating the number of observations; elsewhere they are an error.
+* No missing values: `check_base_table()` only checks and never modifies, so any `NA` is an error. Unknown values must be `_U`.
+  The helpers below set `NA` to `_U` with a warning stating how many values were set.
 * All other coded columns must use codes of the Matrix.
 * ACTIVITY_3D must be valid for the NACE revision of the year (Rev. 2 up to 2024, Rev. 2.1 from 2025).
 * PRODUCT must be valid for the CPA version of the year (CPA 2.1 up to 2024, CPA 2.2 from 2025).
 * `tec_setup()` stops if the Matrix is not the one of the year: it reads the NACE revision and the CPA version from the Overview sheet and compares them with the year.
 * Helpers to create the variables from raw data: `number_empl_from_employees()`,
   `number_partners_from_count()`, `exports_intensity_from_values()`, `type_trader_from_flows()`,
-  `trade_population()`, `add_nace_section()`, `product_from_cpa()` (CPA division to the PRODUCT code of the Matrix: use it where you create PRODUCT, so the base table keeps the final codes).
+  `trade_population()`, `add_section_letter()` (adds the section letter of NACE or CPA codes), `product_from_cpa()` (CPA division to the PRODUCT code of the Matrix: use it where you create PRODUCT, so the base table keeps the final codes).
 
 ## Notes
 
@@ -76,7 +76,8 @@ R code (`R/`):
 * `countries.R`: reporter info (reporting group MS or EFTA&CC, currency) and the table of reporting countries.
 * `matrix.R`: reads the Eurostat Matrix workbook (allowed codes, layout) and checks its countries and currencies against the internal tables.
 * `variables.R`: derived variables (class bands, type trader, trade population BR/PI/NCL, `is_BRM`).
-* `nace.R`: NACE section lookup and revision handling.
+* `section.R`: `add_section_letter()`, the section letter of NACE and CPA codes (shared by `ACTIVITY_3D` and `product_from_cpa()`).
+* `nace.R`: NACE structure and the list of valid groups.
 * `cpa.R`: `product_from_cpa()`, from CPA division to the PRODUCT code of the Matrix.
 * `activity.R`: activity aggregates and mapping (3-digit up to the aggregates).
 * `checks.R`: `check_base_table()`, the input checks on the base table.

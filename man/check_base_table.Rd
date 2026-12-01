@@ -2,7 +2,7 @@
 % Please edit documentation in R/checks.R
 \name{check_base_table}
 \alias{check_base_table}
-\title{Check (and minimally clean) the base table}
+\title{Check the base table}
 \usage{
 check_base_table(base, setup)
 }
@@ -12,14 +12,13 @@ check_base_table(base, setup)
 \item{setup}{a [tec_setup()] object (its code lists and reference year are used).}
 }
 \value{
-the (possibly cleaned) base table.
+the base table (factors converted to character), invisibly.
 }
 \description{
 Strict contract: all columns present with exactly the Eurostat names, final
 Eurostat codes only (every coded column is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
-for the NACE revision of `year`. Missing values in ACTIVITY_3D, NUMBER_EMPL,
-TYPE_CONTROL, EXPORTS_INTENSITY and NUMBER_PARTNERS become `_U` **with a
-warning stating how many observations were changed**; missing values anywhere
-else are an error. `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
+for the NACE revision of `year`. Nothing is modified: missing values anywhere are an error
+(the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`).
+`STAT_VAL` must be positive integers (no decimals, negatives or zeros)
 in base units (e.g. USD, not millions of USD): the datasets are reported without decimals.
 }

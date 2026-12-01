@@ -16,7 +16,8 @@ are an error.}
 2025) and its Matrix the PRODUCT codes.}
 }
 \value{
-character vector of PRODUCT codes, one per element of `division`.
+character vector of PRODUCT codes, one per element of `division`. `_U` stays `_U`; `NA`
+  becomes `_U` with a warning stating how many were set.
 }
 \description{
 For the data of each CPA division, gives the code that Eurostat expects in PRODUCT. A division

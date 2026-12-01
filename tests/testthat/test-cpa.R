@@ -18,3 +18,8 @@ test_that("invalid divisions are errors; the CPA version follows the year", {
   expect_error(product_from_cpa("45", s), "not existing in CPA 2.2")      # division 45 only exists up to CPA 2.1
   expect_equal(product_from_cpa("45", setup(2024)), "CPA_C33_FTV")
 })
+
+test_that("_U is kept and NA becomes _U with a warning", {
+  expect_warning(r <- product_from_cpa(c("10", "_U", NA), setup(2025)), "PRODUCT: 1 missing value\\(s\\) set to '_U'")
+  expect_equal(r, c("CPA_C10", "_U", "_U"))
+})
