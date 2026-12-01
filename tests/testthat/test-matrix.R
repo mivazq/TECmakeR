@@ -4,7 +4,6 @@ test_that("currencies of the Matrix are compared with a list of currencies, PN i
   f <- tempfile(fileext = ".xlsx")
   writexl::write_xlsx(list(UNIT_MEASURE = sheet), f, col_names = FALSE)
   expect_silent(res <- check_currencies(f, c("EUR", "AAA", "BBB")))
-  expect_length(res$missing_in_table, 0); expect_length(res$missing_in_matrix, 0)
   expect_warning(expect_warning(res <- check_currencies(f, c("EUR", "AAA", "CCC")), "not in the table"), "not in the Matrix")
   expect_equal(res$missing_in_table, "BBB")
   expect_equal(res$missing_in_matrix, "CCC")

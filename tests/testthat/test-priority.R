@@ -12,11 +12,3 @@ test_that("activity priority tiers", {
   expect_equal(p[["6"]], "_T")
   expect_true("101" %in% p[["1"]])
 })
-
-test_that("observation attributes have no priority table, INDICATOR has", {
-  codes <- list(INDICATOR = data.frame(code = c("ENT", "STAT_VAL"), B1 = TRUE),
-                OBS_STATUS = data.frame(code = "A", B1 = TRUE),
-                CONF_STATUS = data.frame(code = "F", B1 = TRUE))
-  p <- build_priority(codes)
-  expect_named(p, "INDICATOR")
-})

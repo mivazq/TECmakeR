@@ -52,19 +52,6 @@ test_that("filled table follows the template's column and row order", {
   expect_equal(f$FLOW, c("_T", "X", "M"))
 })
 
-test_that("a template with other columns than the reference template is an error", {
-  d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
-  tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = "X",
-                     INDICATOR = "STAT_VAL", TIME_PERIOD = "2025", OBS_VALUE = "", UNIT_MEASURE = "EUR")
-  utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
-  b <- data.frame(TABLE_IDENTIFIER = "B1", REF_AREA = "CH", FLOW = "X", INDICATOR = "STAT_VAL",
-                  TIME_PERIOD = "2025", OBS_VALUE = 1, UNIT_MEASURE = "CHF")
-  setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA,
-                column_order = c(colnames(tmpl), "EMBARGO_TIME"),
-                codes = list(OBS_STATUS = data.frame(code = "A", B1 = TRUE), CONF_STATUS = data.frame(code = "F", B1 = TRUE)))
-  expect_error(fill_combinations(list(B1 = b), tf, setup), "other columns")
-})
-
 test_that("status of added combinations can be set; OBS_VALUE is always 0", {
   d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
   tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = c("X", "M"),
@@ -86,14 +73,28 @@ test_that("status of added combinations can be set; OBS_VALUE is always 0", {
   expect_error(fill_combinations(list(B1 = b), tf, setup, obs_status = NA), "obs_status")
 })
 
-test_that("status codes of added combinations must be allowed in the Matrix", {
-  d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
-  tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = "X", INDICATOR = "STAT_VAL",
-                     TIME_PERIOD = "2025", OBS_VALUE = "", OBS_STATUS = "", CONF_STATUS = "", UNIT_MEASURE = "EUR", EMBARGO_TIME = "")
-  utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
-  setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA, column_order = colnames(tmpl),
-                codes = list(OBS_STATUS = data.frame(code = c("A", "E"), B1 = TRUE),
-                             CONF_STATUS = data.frame(code = c("F", "C"), B1 = TRUE)))
-  expect_error(fill_combinations(list(B1 = data.frame()), tf, setup, obs_status = "Z"), "not allowed in the Matrix")
-  expect_error(fill_combinations(list(B1 = data.frame()), tf, setup, conf_status = "Q"), "not allowed in the Matrix")
+test_that("invalid input is an error: template columns, status codes not in the Matrix", {
+  local({
+    d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
+    tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = "X",
+                       INDICATOR = "STAT_VAL", TIME_PERIOD = "2025", OBS_VALUE = "", UNIT_MEASURE = "EUR")
+    utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
+    b <- data.frame(TABLE_IDENTIFIER = "B1", REF_AREA = "CH", FLOW = "X", INDICATOR = "STAT_VAL",
+                    TIME_PERIOD = "2025", OBS_VALUE = 1, UNIT_MEASURE = "CHF")
+    setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA,
+                  column_order = c(colnames(tmpl), "EMBARGO_TIME"),
+                  codes = list(OBS_STATUS = data.frame(code = "A", B1 = TRUE), CONF_STATUS = data.frame(code = "F", B1 = TRUE)))
+    expect_error(fill_combinations(list(B1 = b), tf, setup), "other columns")
+  })
+  local({
+    d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
+    tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = "X", INDICATOR = "STAT_VAL",
+                       TIME_PERIOD = "2025", OBS_VALUE = "", OBS_STATUS = "", CONF_STATUS = "", UNIT_MEASURE = "EUR", EMBARGO_TIME = "")
+    utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
+    setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA, column_order = colnames(tmpl),
+                  codes = list(OBS_STATUS = data.frame(code = c("A", "E"), B1 = TRUE),
+                               CONF_STATUS = data.frame(code = c("F", "C"), B1 = TRUE)))
+    expect_error(fill_combinations(list(B1 = data.frame()), tf, setup, obs_status = "Z"), "not allowed in the Matrix")
+    expect_error(fill_combinations(list(B1 = data.frame()), tf, setup, conf_status = "Q"), "not allowed in the Matrix")
+  })
 })

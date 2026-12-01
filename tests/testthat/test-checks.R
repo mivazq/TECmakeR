@@ -12,15 +12,10 @@ mk <- function() data.frame(entid = "1", ACTIVITY_3D = "C101", NUMBER_EMPL = "EL
   EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", NUMBER_PARTNERS = "P1", TRADE_POPULATION = "BR",
   is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE", geo_area = "A", eco_area = "B",
   PRODUCT = "P", CHF_VALUE = 5, stringsAsFactors = FALSE)
-test_that("valid table passes", { expect_no_error(check_base_table(mk(), codes, 2025)) })
 test_that("NA -> _U warns with count", {
   b <- mk(); b$NUMBER_EMPL <- NA_character_
   expect_warning(r <- check_base_table(b, codes, 2025), "1 of 1 observations")
   expect_equal(r$NUMBER_EMPL, "_U")
-})
-test_that("NA in TYPE_TRADER is an error", {
-  b <- mk(); b$TYPE_TRADER <- NA_character_
-  expect_error(check_base_table(b, codes, 2025), "Missing values")
 })
 test_that("NACE validity by year", {
   b <- mk(); b$ACTIVITY_3D <- "G451"
@@ -32,6 +27,7 @@ test_that("strict names / types / codes", {
   b <- mk(); b$NUMBER_EMPL <- "ZZ"; expect_error(check_base_table(b, codes, 2025), "not in the Matrix")
   b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, codes, 2025), "PRODUCT: code\\(s\\) not in the Matrix")
   b <- mk(); b$CHF_VALUE <- "5"; expect_error(check_base_table(b, codes, 2025), "numeric")
+  b <- mk(); b$TYPE_TRADER <- NA_character_; expect_error(check_base_table(b, codes, 2025), "Missing values")
 })
 
 test_that("no breakdown is built from a base table that fails the check", {

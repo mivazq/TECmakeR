@@ -30,8 +30,12 @@ export(tec_setup)
 export(trade_population)
 export(type_trader_from_flows)
 export(write_fill_report)
-importFrom(rlang,":=")
-importFrom(rlang,.data)
+importFrom(rlang,
+  ":=",
+  .data
+)
 importFrom(stats,setNames)
-importFrom(utils,head)
-importFrom(utils,tail)
+importFrom(utils,
+  head,
+  tail
+)

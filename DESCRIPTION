@@ -13,4 +13,4 @@ Depends: R (>= 4.1.0)
 Imports: dplyr (>= 1.2.0), tidyr, readxl, rlang, data.table, tibble
 Suggests: testthat (>= 3.0.0), writexl
 Config/testthat/edition: 3
-RoxygenNote: 7.3.1
+Config/roxygen2/version: 8.1.1
