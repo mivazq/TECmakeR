@@ -14,9 +14,7 @@ Requires dplyr >= 1.2.0.
 library(TECmakeR)
 setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_country = "CH")
 
-# optional: check the base table on its own (strict contract, see below). build_breakdowns()
-# runs the same check itself and builds nothing if it fails.
-# base <- check_base_table(base, setup$codes, 2025)
+# base <- check_base_table(base, setup) # optional: build_breakdowns() already asserts this
 bd    <- build_breakdowns(base, setup,                     # B1 ... B11
                           conf_status  = function(cells) ifelse(cells$ENT < 4, "C", "F"),  # your own rule
                           obs_status   = function(cells) "A",

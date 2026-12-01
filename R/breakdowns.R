@@ -276,7 +276,7 @@ build_breakdowns <- function(base, setup, ids = 1:11, conf_status = function(cel
                              obs_status = function(cells) "A", embargo_time = function(cells) NA_character_) {
   rules <- list(conf_status = conf_status, obs_status = obs_status, embargo_time = embargo_time)
   for (r in names(rules)) if (!is.function(rules[[r]])) stop("`", r, "` must be a function.", call. = FALSE)
-  base <- check_base_table(base, setup$codes, setup$year)
+  base <- check_base_table(base, setup)
   setup$rules <- rules
   # inside the package the coded columns are factors with the order of the Matrix
   for (cn in intersect(names(.concept_of), names(base)))

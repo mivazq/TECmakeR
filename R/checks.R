@@ -24,11 +24,11 @@
 #' else are an error. `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
 #' in base units (e.g. USD, not millions of USD): the datasets are reported without decimals.
 #' @param base base table (data frame).
-#' @param codes code lists of the Matrix (element `codes` of the setup).
-#' @param year reference year.
+#' @param setup a [tec_setup()] object (its code lists and reference year are used).
 #' @return the (possibly cleaned) base table.
 #' @export
-check_base_table <- function(base, codes, year) {
+check_base_table <- function(base, setup) {
+  codes <- setup$codes; year <- setup$year
   miss <- setdiff(.base_cols, names(base))
   if (length(miss)) stop("Base table lacks column(s): ", toString(miss), call. = FALSE)
   base <- as.data.frame(base)

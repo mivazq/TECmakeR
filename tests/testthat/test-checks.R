@@ -8,32 +8,32 @@ codes <- list(
   TRADE_POPULATION = data.frame(code = c("BR", "PI", "_T"), B1 = TRUE),
   FLOW = data.frame(code = c("M", "X", "_T"), B1 = TRUE),
   PRODUCT = data.frame(code = c("P", "_U", "_T"), B1 = TRUE))
+setup <- list(codes = codes, year = 2025)
 mk <- function() data.frame(entid = "1", ACTIVITY_3D = "C101", NUMBER_EMPL = "ELT10", TYPE_CONTROL = "D",
   EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", NUMBER_PARTNERS = "P1", TRADE_POPULATION = "BR",
   is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE", geo_area = "A", eco_area = "B",
   PRODUCT = "P", STAT_VAL = 5, stringsAsFactors = FALSE)
 test_that("NA -> _U warns with count", {
   b <- mk(); b$NUMBER_EMPL <- NA_character_
-  expect_warning(r <- check_base_table(b, codes, 2025), "1 of 1 observations")
+  expect_warning(r <- check_base_table(b, setup), "1 of 1 observations")
   expect_equal(r$NUMBER_EMPL, "_U")
 })
 test_that("NACE validity by year", {
   b <- mk(); b$ACTIVITY_3D <- "G451"
-  expect_error(check_base_table(b, codes, 2025), "not valid in NACE Rev. 2.1")
-  b$ACTIVITY_3D <- "G461"; expect_no_error(check_base_table(b, codes, 2025))
+  expect_error(check_base_table(b, setup), "not valid in NACE Rev. 2.1")
+  b$ACTIVITY_3D <- "G461"; expect_no_error(check_base_table(b, setup))
 })
 test_that("strict names / types / codes", {
-  b <- mk(); names(b)[2] <- "ACTIVITY"; expect_error(check_base_table(b, codes, 2025), "lacks column")
-  b <- mk(); b$NUMBER_EMPL <- "ZZ"; expect_error(check_base_table(b, codes, 2025), "not in the Matrix")
-  b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, codes, 2025), "PRODUCT: code\\(s\\) not in the Matrix")
-  b <- mk(); b$STAT_VAL <- "5"; expect_error(check_base_table(b, codes, 2025), "numeric")
-  for (v in c(5.5, 0, -3)) { b <- mk(); b$STAT_VAL <- v; expect_error(check_base_table(b, codes, 2025), "positive integers.*base units") }
-  b <- mk(); b$TYPE_TRADER <- NA_character_; expect_error(check_base_table(b, codes, 2025), "Missing values")
+  b <- mk(); names(b)[2] <- "ACTIVITY"; expect_error(check_base_table(b, setup), "lacks column")
+  b <- mk(); b$NUMBER_EMPL <- "ZZ"; expect_error(check_base_table(b, setup), "not in the Matrix")
+  b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, setup), "PRODUCT: code\\(s\\) not in the Matrix")
+  b <- mk(); b$STAT_VAL <- "5"; expect_error(check_base_table(b, setup), "numeric")
+  for (v in c(5.5, 0, -3)) { b <- mk(); b$STAT_VAL <- v; expect_error(check_base_table(b, setup), "positive integers.*base units") }
+  b <- mk(); b$TYPE_TRADER <- NA_character_; expect_error(check_base_table(b, setup), "Missing values")
 })
 
 test_that("no breakdown is built from a base table that fails the check", {
   b <- mk(); b$PRODUCT <- "ZZ"
-  setup <- list(codes = codes, year = 2025)
   expect_error(build_breakdowns(b, setup), "not in the Matrix")
   expect_error(build_breakdowns(mk()[, -1], setup), "lacks column")
 })
