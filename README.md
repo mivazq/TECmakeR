@@ -2,7 +2,7 @@
 
 Produce, complete and validate the Eurostat "International Trade in Goods - Trade by Enterprise Characteristics" (DSD: ITGS_TEC) statistic.
 
-The package helps reporting countries to generate all breakdowns (B1, B2, ..., B11) from a base table at the enterprise x flow x country x product level, to fill the required combinations, to validate the datasets against the Eurostat rules and to apply secondary confidentiality.
+The package works from a base table of strictly positive integer values in base units, at the enterprise x flow x country x product level, and generates the breakdown tables (B1, B2, ..., B11) while filling the required combinations that are missing with zeros. It also validates the datasets against the Eurostat rules and applies secondary confidentiality.
 
 The Eurostat requirements for each breakdown (code lists, which variables are detailed in which breakdown, activity aggregates, priorities for secondary confidentiality) are read from the Data Structure Definition (DSD) Matrix, as well as from the other files that Eurostat delivers to reporting countries through the CIRCABC platform.
 
@@ -18,7 +18,7 @@ setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_coun
 # runs the same check itself and builds nothing if it fails.
 # base <- check_base_table(base, setup$codes, 2025)
 bd    <- build_breakdowns(base, setup,                     # B1 ... B11
-                          conf_status  = function(cells) ifelse(cells$ENT_VALUE < 4, "C", "F"),  # your own rule
+                          conf_status  = function(cells) ifelse(cells$ENT < 4, "C", "F"),  # your own rule
                           obs_status   = function(cells) "A",
                           embargo_time = function(cells) NA)
 fill  <- fill_combinations(bd, setup)                      # fill$filled, fill$added
@@ -32,9 +32,9 @@ The output files follow the Eurostat rules for file transmission (SDMX-CSV, SDMX
 
 ## Observation attributes (CONF_STATUS, OBS_STATUS, EMBARGO_TIME)
 
-The three attributes are set per cell by independent rules given to `build_breakdowns()`: `conf_status`, `obs_status` and `embargo_time`. Each rule is a function that receives the table of cells (the dimensions of the breakdown plus `ENT_VALUE` and `CHF_VALUE`) and returns one value per row. The rules are national choices, so the package has no rule of its own: by default every cell is free (`F`), has status `A` and no embargo. `embargo_time` may return a time stamp `"YYYY-MM-DDTHH:MM:SS"`, a `Date` or a `POSIXct`; the datasets always carry the Matrix format. All values are checked against the Matrix.
+The three attributes are set per cell by independent rules given to `build_breakdowns()`: `conf_status`, `obs_status` and `embargo_time`. Each rule is a function that receives the table of cells (the dimensions of the breakdown plus `ENT` and `STAT_VAL`) and returns one value per row. The rules are national choices, so the package has no rule of its own: by default every cell is free (`F`), has status `A` and no embargo. `embargo_time` may return a time stamp `"YYYY-MM-DDTHH:MM:SS"`, a `Date` or a `POSIXct`; the datasets always carry the Matrix format. All values are checked against the Matrix.
 
-The rules act on cells, not on single observations: the indicators of a cell (ENT, STAT_VAL, and TRDR in B11) with identical dimensions form a pair and always get the same attributes. Different `OBS_STATUS`, `CONF_STATUS` or `EMBARGO_TIME` for the indicators of one cell are not possible. Combinations added by `fill_combinations()` always get `CONF_STATUS = "F"` and `OBS_VALUE = 0`; their `obs_status` and `embargo_time` are rules of that function, in the same form (they see the added cells with `ENT_VALUE` and `CHF_VALUE` equal to 0).
+The rules act on cells, not on single observations: the indicators of a cell (ENT, STAT_VAL, and TRDR in B11) with identical dimensions form a pair and always get the same attributes. Different `OBS_STATUS`, `CONF_STATUS` or `EMBARGO_TIME` for the indicators of one cell are not possible. Combinations added by `fill_combinations()` always get `CONF_STATUS = "F"` and `OBS_VALUE = 0`; their `obs_status` and `embargo_time` are rules of that function, in the same form (they see the added cells with `ENT` and `STAT_VAL` equal to 0).
 
 If no cell in any dataset has `CONF_STATUS = "C"`, `run_validation_pipeline()` warns that no secondary confidentiality was applied.
 
@@ -44,13 +44,14 @@ The rows of every dataset are generated from the Matrix (all combinations of the
 
 ## Base table contract
 
-One row per enterprise x flow x country x product with exactly these columns (final Eurostat codes):
+One row per enterprise x flow x country x product, with the value `STAT_VAL` (strictly positive integers in base units), and exactly these columns (final Eurostat codes):
 `entid, ACTIVITY_3D (section letter + 3 digits, or _U), NUMBER_EMPL, TYPE_CONTROL,
 EXPORTS_INTENSITY, TYPE_TRADER, NUMBER_PARTNERS, TRADE_POPULATION, is_BRM, FLOW,
-country_isoalpha2, geo_area, eco_area, PRODUCT, CHF_VALUE`.
+country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 
 * Trader id (`entid`) of private individuals / non-resident traders / missing ids must make the
   number of distinct `entid` equal the number of traders (e.g. `PI_<postcode>`, `NRT_<postcode>`, `U_<postcode>`: one trader per postcode and population).
+* `STAT_VAL` must be positive integers (no decimals, no negatives, no zeros) in base units (e.g. USD, not millions of USD): the datasets are reported with `DECIMALS = 0` and `UNIT_MULT = 0`, which the package cannot verify for the unit.
 * Missing values in ACTIVITY_3D, NUMBER_EMPL, TYPE_CONTROL, EXPORTS_INTENSITY, NUMBER_PARTNERS
   become `_U` with a warning stating the number of observations; elsewhere they are an error.
 * All coded columns (including PRODUCT) must use codes of the Matrix.

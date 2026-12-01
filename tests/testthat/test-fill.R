@@ -60,10 +60,10 @@ test_that("B11: TRDR for PI is optional: rows present are kept, none is added or
 })
 
 test_that("conf_status, obs_status and embargo_time are rules on the cells; their values are checked", {
-  rules <- list(conf_status = function(cells) ifelse(cells$ENT_VALUE < 3, "C", "F"),
-                obs_status = function(cells) ifelse(cells$ENT_VALUE < 3, "E", "A"),
-                embargo_time = function(cells) ifelse(cells$ENT_VALUE < 3, as.character(as.Date("2027-01-31")), NA))
-  tbl <- data.frame(entid = c(1, 2, 3:12), FLOW = c("X", "X", rep("M", 10)), CHF_VALUE = 1)
+  rules <- list(conf_status = function(cells) ifelse(cells$ENT < 3, "C", "F"),
+                obs_status = function(cells) ifelse(cells$ENT < 3, "E", "A"),
+                embargo_time = function(cells) ifelse(cells$ENT < 3, as.character(as.Date("2027-01-31")), NA))
+  tbl <- data.frame(entid = c(1, 2, 3:12), FLOW = c("X", "X", rep("M", 10)), STAT_VAL = 1)
   out <- .summarise_values(tbl, "FLOW", list(rules = rules, embargo_format = "YYYY-MM-DDTHH:MM:SS"))
   expect_equal(out$CONF_STATUS[out$FLOW == "X"], "C"); expect_equal(out$OBS_STATUS[out$FLOW == "X"], "E")
   expect_equal(out$EMBARGO_TIME[out$FLOW == "X"], "2027-01-31T00:00:00")

@@ -6,8 +6,8 @@
 .summarise_values <- function(tbl, vars, setup) {
   cells <- tbl |>
     dplyr::group_by(dplyr::across(dplyr::all_of(vars))) |>
-    dplyr::summarise(ENT_VALUE = dplyr::n_distinct(.data$entid),
-                     CHF_VALUE = sum(.data$CHF_VALUE), .groups = "drop") |> .chr_codes()
+    dplyr::summarise(ENT = dplyr::n_distinct(.data$entid),
+                     STAT_VAL = sum(.data$STAT_VAL), .groups = "drop") |> .chr_codes()
   # CONF_STATUS, OBS_STATUS and EMBARGO_TIME: independent rules given to build_breakdowns()
   r <- setup$rules
   conf <- .rule_values(r$conf_status, cells, "conf_status")
@@ -59,9 +59,8 @@
 
 .reshape_values <- function(tbl, setup) {
   tbl |>
-    tidyr::pivot_longer(c("ENT_VALUE", "CHF_VALUE"), names_to = "INDICATOR", values_to = "OBS_VALUE") |>
-    dplyr::mutate(INDICATOR = dplyr::if_else(.data$INDICATOR == "ENT_VALUE", "ENT", "STAT_VAL"),
-                  UNIT_MEASURE = dplyr::if_else(.data$INDICATOR == "ENT", "PN", setup$currency))
+    tidyr::pivot_longer(c("ENT", "STAT_VAL"), names_to = "INDICATOR", values_to = "OBS_VALUE") |>
+    dplyr::mutate(UNIT_MEASURE = dplyr::if_else(.data$INDICATOR == "ENT", "PN", setup$currency))
 }
 
 .add_fixed <- function(tbl, setup, id) {
@@ -188,9 +187,9 @@
   x <- .activity(b, setup, "B6") |> .cp(setup, "B6")
   ranked <- x |>
     dplyr::group_by(dplyr::across(dplyr::any_of("COUNTERPART_AREA")), .data$ACTIVITY, .data$FLOW, .data$entid) |>
-    dplyr::summarise(CHF_VALUE = sum(.data$CHF_VALUE), .groups = "drop") |>
+    dplyr::summarise(STAT_VAL = sum(.data$STAT_VAL), .groups = "drop") |>
     dplyr::group_by(dplyr::across(dplyr::any_of("COUNTERPART_AREA")), .data$ACTIVITY, .data$FLOW) |>
-    dplyr::arrange(dplyr::desc(.data$CHF_VALUE), .by_group = TRUE) |>
+    dplyr::arrange(dplyr::desc(.data$STAT_VAL), .by_group = TRUE) |>
     dplyr::mutate(RANK = dplyr::row_number()) |>
     dplyr::ungroup()
   out <- lapply(names(n_top), function(tp)
@@ -234,7 +233,7 @@
 # of traders (see the BAZG `prepare_base`).
 .tec_B11 <- function(base_all, setup) {
   base_all <- .cp(base_all, setup, "B11")
-  keep_cols <- c("FLOW", "TRADE_POPULATION", "entid", "CHF_VALUE", "COUNTERPART_AREA")
+  keep_cols <- c("FLOW", "TRADE_POPULATION", "entid", "STAT_VAL", "COUNTERPART_AREA")
   x <- base_all |> dplyr::select(dplyr::any_of(keep_cols))
   brm <- base_all |> dplyr::filter(.data$is_BRM) |>
     dplyr::select(dplyr::any_of(keep_cols)) |> .set_code("TRADE_POPULATION", "BRM")
@@ -255,8 +254,8 @@
 #'
 #' The attributes of the observations are set per cell by three rules, which are national
 #' choices and independent of each other: `conf_status`, `obs_status` and `embargo_time`. Each is
-#' a function that receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`
-#' and `CHF_VALUE`, before the indicators are put in long format) and returns one value per row
+#' a function that receives the table of cells (all dimensions of the breakdown plus `ENT`
+#' and `STAT_VAL`, before the indicators are put in long format) and returns one value per row
 #' (or a single value). The indicators of a cell with identical
 #' dimensions (ENT, STAT_VAL, TRDR) are a pair: they always get the same attributes. Different
 #' attributes for the indicators of one cell are not possible.

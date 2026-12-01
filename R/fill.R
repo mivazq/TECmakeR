@@ -16,7 +16,7 @@
 #'   and its currency to UNIT_MEASURE of `STAT_VAL` rows.
 #' @param obs_status,embargo_time rules for OBS_STATUS and EMBARGO_TIME of the added
 #'   combinations, as in [build_breakdowns()]: functions that receive the table of the added
-#'   cells (the dimensions that vary in the breakdown, `ENT_VALUE = 0` and `CHF_VALUE = 0`) and
+#'   cells (the dimensions that vary in the breakdown, `ENT = 0` and `STAT_VAL = 0`) and
 #'   return one value per row (or a single value). The indicators of a cell get the same values.
 #'   Defaults: `"A"` (normal value) and `NA` (no embargo).
 #' @return list with `filled` (named list of completed tables) and `added`
@@ -61,7 +61,7 @@ fill_combinations <- function(breakdowns, setup, obs_status = function(cells) "A
       at <- .chr_codes(out[new, varying, drop = FALSE])
       key_of <- function(x) if (length(varying)) do.call(paste, c(unname(as.list(x[varying])), sep = "|")) else rep("", nrow(x))
       cells <- at[!duplicated(key_of(at)), , drop = FALSE]
-      cells$ENT_VALUE <- 0; cells$CHF_VALUE <- 0
+      cells$ENT <- 0; cells$STAT_VAL <- 0
       obs <- .rule_values(obs_status, cells, "obs_status")
       emb <- .embargo_values(embargo_time, cells)
       ok <- .matrix_codes(setup$codes, "OBS_STATUS", id)

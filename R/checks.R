@@ -2,7 +2,7 @@
 
 .base_cols <- c("entid", "ACTIVITY_3D", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
                 "TYPE_TRADER", "NUMBER_PARTNERS", "TRADE_POPULATION", "is_BRM", "FLOW",
-                "country_isoalpha2", "geo_area", "eco_area", "PRODUCT", "CHF_VALUE")
+                "country_isoalpha2", "geo_area", "eco_area", "PRODUCT", "STAT_VAL")
 # concepts that may be filled with "_U" when missing (only if "_U" is in the Matrix)
 .fill_u_cols <- c("ACTIVITY_3D", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
                   "NUMBER_PARTNERS")
@@ -21,7 +21,8 @@
 #' for the NACE revision of `year`. Missing values in ACTIVITY_3D, NUMBER_EMPL,
 #' TYPE_CONTROL, EXPORTS_INTENSITY and NUMBER_PARTNERS become `_U` **with a
 #' warning stating how many observations were changed**; missing values anywhere
-#' else are an error.
+#' else are an error. `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
+#' in base units (e.g. USD, not millions of USD): the datasets are reported without decimals.
 #' @param base base table (data frame).
 #' @param codes code lists of the Matrix (element `codes` of the setup).
 #' @param year reference year.
@@ -32,12 +33,15 @@ check_base_table <- function(base, codes, year) {
   if (length(miss)) stop("Base table lacks column(s): ", toString(miss), call. = FALSE)
   base <- as.data.frame(base)
 
-  if (!is.numeric(base$CHF_VALUE)) stop("CHF_VALUE must be numeric.", call. = FALSE)
-  if (anyNA(base$CHF_VALUE)) stop("CHF_VALUE has ", sum(is.na(base$CHF_VALUE)), " NA.", call. = FALSE)
-  if (any(base$CHF_VALUE < 0)) stop("CHF_VALUE has negative values.", call. = FALSE)
+  if (!is.numeric(base$STAT_VAL)) stop("STAT_VAL must be numeric.", call. = FALSE)
+  if (anyNA(base$STAT_VAL)) stop("STAT_VAL has ", sum(is.na(base$STAT_VAL)), " NA.", call. = FALSE)
+  bad <- base$STAT_VAL <= 0 | base$STAT_VAL != round(base$STAT_VAL)
+  if (any(bad)) stop("STAT_VAL: ", sum(bad), " value(s) are not positive integers. Only positive integers (no ",
+                     "decimals, no negatives, no zeros) are allowed in the breakdowns, expressed in base units ",
+                     "(e.g. USD, not millions of USD).", call. = FALSE)
   if (!is.logical(base$is_BRM) || anyNA(base$is_BRM)) stop("is_BRM must be logical without NA.", call. = FALSE)
 
-  for (v in setdiff(.base_cols, c("CHF_VALUE", "is_BRM"))) {
+  for (v in setdiff(.base_cols, c("STAT_VAL", "is_BRM"))) {
     if (is.factor(base[[v]])) base[[v]] <- as.character(base[[v]])
     if (!is.character(base[[v]])) stop(v, " must be character, got ", class(base[[v]])[1], call. = FALSE)
   }
