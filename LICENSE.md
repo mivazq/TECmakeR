@@ -1,19 +1,8 @@
 Based on <http://opensource.org/licenses/MIT>
 
-This is a template.  Provide completed entries of the form
-
-YEAR:
-COPYRIGHT HOLDER: 
-
-(separated by empty lines) as file LICENSE, and specify
-
-License: MIT + file LICENSE
-
-in file DESCRIPTION.
-
 ************************************************************************
 
-Copyright (c) <YEAR>, <COPYRIGHT HOLDER>
+Copyright (c) 2026, Federal Customs and Border Security Office (FOCBS)
 
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of this software and associated documentation files (the
