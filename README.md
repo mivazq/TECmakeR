@@ -51,3 +51,27 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, CHF_VALUE`.
   EFTA&CC countries only W1 (fixed).
 * Equivalence with the previous scripts on synthetic data: `data-raw/equiv_breakdowns.R`.
 * Tests: `devtools::test()`.
+
+## Contents of the package
+
+R code (`R/`):
+* `TECmakeR-package.R`: package header.
+* `setup.R`: `tec_setup()` (year, country, classification versions), its print method and the classification version check.
+* `countries.R`: reporter info (group MS or EFTA&CC, currency) and the table of reporting countries.
+* `matrix.R`: reads the Eurostat Matrix workbook (allowed codes, layout, classifications) and checks its currencies against the country table (`check_currencies()`).
+* `variables.R`: derived variables (class bands, type trader, trade population BR/PI/NCL, `is_BRM`).
+* `nace.R`: NACE section lookup and revision handling.
+* `activity.R`: activity aggregates and mapping (3-digit up to the aggregates).
+* `checks.R`: `check_base_table()`, the input checks on the base table.
+* `breakdowns.R`: `build_breakdowns()` and one function per table (`tec_B1` to `tec_B11`).
+* `fill.R`: adds the missing combinations from the template (zeros) and writes the fill report.
+* `priority.R`: priority tiers for secondary confidentiality (generic, activity, and the combined `build_priority()`).
+* `engine.R`: rulebook reading and rule compilation; validation (`run_validation()`, `run_rule()`, `check_ct()`); CONF constraints and the secondary step (`fix_secondary_confidentiality()`, including the cleanup of redundant flags); overlap and propagation checks; dataset order.
+* `pipeline.R`: `run_validation_pipeline()` and saving the results and datasets.
+* `sysdata.rda`: internal data (NACE structure, reporting countries). Do not edit it by hand: change the CSVs in `data-raw/` and run `Rscript data-raw/build_sysdata.R` from the package root.
+
+Other folders:
+* `data-raw/`: source tables for `sysdata.rda` and the script that builds it (not part of the installed package).
+* `tests/`: tests of the package's behaviour.
+* `man/`: R documentation files.
+* `renv/`, `renv.lock`: package versions used (restore with `renv::restore()`); not part of the installed package.
