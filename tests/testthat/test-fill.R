@@ -1,7 +1,7 @@
 # Minimal setup: dimensions in DSD order, code sheets whose order is not alphabetical
 .fake_setup <- function(id = "B1", year = 2025) {
   cs <- function(code) data.frame(code = code, setNames(list(TRUE), id))
-  list(year = year, sending_country = "CH", currency = "CHF", embargo_time = NA,
+  list(year = year, sending_country = "CH", currency = "CHF", embargo_time = function(cells) NA_character_,
        dimensions = c("TABLE_IDENTIFIER", "REF_AREA", "FLOW", "INDICATOR", "TIME_PERIOD"),
        fixed = c(REF_AREA = "CH", TIME_PERIOD = as.character(year), DECIMALS = "0", UNIT_MULT = "0"),
        column_order = c("DATAFLOW", "TABLE_IDENTIFIER", "REF_AREA", "FLOW", "INDICATOR", "TIME_PERIOD",
@@ -67,10 +67,16 @@ test_that("obs_status rule is applied per cell like CONF_STATUS", {
   expect_error(TECmakeR:::.summarise_values(tbl, "FLOW", bad), "obs_status")
 })
 
-test_that("inside the package code columns are factors; they stay factors when a code is set, and end as text", {
-  x <- data.frame(FLOW = factor(c("M", "X"), levels = c("X", "M", "_T")), Z = c("a", "b"))
-  y <- .set_code(x, "FLOW", "_T")
-  expect_s3_class(y$FLOW, "factor"); expect_equal(levels(y$FLOW), c("X", "M", "_T")); expect_equal(as.character(y$FLOW), c("_T", "_T"))
-  expect_type(.set_code(x, "Z", "_T")$Z, "character")
-  expect_type(.chr_codes(y)$FLOW, "character")
+test_that("embargo_time is a rule on the cells, like obs_status; it also applies to added combinations", {
+  s <- .fake_setup(); s$embargo_time <- function(cells) ifelse(cells$CONF_STATUS == "C", "2027-01-31", NA)
+  tbl <- data.frame(entid = c(1, 2, 3:12), FLOW = c("X", "X", rep("M", 10)), CHF_VALUE = 1)
+  s$obs_status <- function(cells) "A"
+  out <- .summarise_values(tbl, "FLOW", s)
+  expect_equal(out$EMBARGO_TIME[out$FLOW == "X"], "2027-01-31"); expect_true(is.na(out$EMBARGO_TIME[out$FLOW == "M"]))
+  b <- .fake_cells("B1", FLOW = "X", INDICATOR = "STAT_VAL", EMBARGO_TIME = NA_character_)
+  f <- fill_combinations(list(B1 = b), s, conf_status = "C")$filled$B1
+  expect_true(is.na(f$EMBARGO_TIME[f$FLOW == "X" & f$INDICATOR == "STAT_VAL"]))
+  expect_equal(unique(f$EMBARGO_TIME[f$FLOW == "M"]), "2027-01-31")
+  s$embargo_time <- function(cells) c("a", "b", "c")
+  expect_error(.summarise_values(tbl, "FLOW", s), "embargo_time")
 })

@@ -14,7 +14,19 @@
   if (!is.character(st) || anyNA(st) || !(length(st) %in% c(1, nrow(cells))))
     stop("`obs_status` must return one non-missing character value per cell (or a single value).", call. = FALSE)
   cells$OBS_STATUS <- st
+  # EMBARGO_TIME: set by the rule given to tec_setup(), like OBS_STATUS
+  cells$EMBARGO_TIME <- .embargo_values(if (is.function(setup$embargo_time)) setup$embargo_time else function(cells) NA_character_, cells)
   cells
+}
+
+# Apply the embargo rule: one text value (or NA) per row
+.embargo_values <- function(rule, cells) {
+  v <- rule(cells)
+  if (inherits(v, "Date")) v <- format(v, "%Y-%m-%d")
+  if (is.logical(v) && all(is.na(v))) v <- as.character(v)
+  if (!is.character(v) || !(length(v) %in% c(1, nrow(cells))))
+    stop("`embargo_time` must return one text value (or NA) per cell, or a single value.", call. = FALSE)
+  rep_len(v, nrow(cells))
 }
 
 .reshape_values <- function(tbl, setup) {
@@ -29,7 +41,6 @@
   for (i in seq_len(nrow(lay))) tbl[[lay$concept[i]]] <- lay$fixed[i]
   tbl$TABLE_IDENTIFIER <- id
   for (v in names(setup$fixed)) tbl[[v]] <- setup$fixed[[v]]
-  tbl$EMBARGO_TIME <- setup$embargo_time
   tbl
 }
 

@@ -12,17 +12,18 @@
 #'   `CHF_VALUE` and `CONF_STATUS`, before the two indicators are put in long format) and
 #'   returns one status per row (or a single value). Default: `"A"` (normal value) for all
 #'   cells. Combinations added by [fill_combinations()] always get `"A"`.
-#' @param embargo_time value written to EMBARGO_TIME of every row (default `NA` = no
-#'   embargo). A `Date` or a string; it is written as given (dates as ISO `YYYY-MM-DD`).
-#'   Different embargo dates per observation are not supported: overwrite the column of
-#'   the finished datasets if you need that.
+#' @param embargo_time rule for EMBARGO_TIME, set the same way as `obs_status`: a function that
+#'   receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`,
+#'   `CHF_VALUE` and `CONF_STATUS`, before the two indicators are put in long format) and
+#'   returns one value per row (or a single value): a date as text `"YYYY-MM-DD"` (a `Date` is
+#'   also accepted) or `NA` for no embargo. Default: `NA` for all cells. The rule is also
+#'   applied to the combinations added by [fill_combinations()] (as cells with zero values).
 #' @return object of class `tec_setup` (a list).
 #' @export
-tec_setup <- function(matrix_path, year, sending_country, obs_status = function(cells) "A", embargo_time = NA) {
+tec_setup <- function(matrix_path, year, sending_country, obs_status = function(cells) "A", embargo_time = function(cells) NA_character_) {
   info <- .reporter_info(sending_country, year)
-  if (inherits(embargo_time, "Date")) embargo_time <- format(embargo_time, "%Y-%m-%d")
   stopifnot("`obs_status` must be a function" = is.function(obs_status))
-  if (length(embargo_time) != 1) stop("`embargo_time` must be a single value.", call. = FALSE)
+  stopifnot("`embargo_time` must be a function" = is.function(embargo_time))
   column_order <- .read_matrix_columns(matrix_path)
   dimensions <- .read_matrix_dimensions(matrix_path)
   if (!all(dimensions %in% column_order))
@@ -51,7 +52,7 @@ print.tec_setup <- function(x, ...) {
   cat("Fixed concepts:\n")
   fx <- c(x$fixed[c("FREQ", "TIME_PERIOD", "REF_AREA", "DECIMALS", "UNIT_MULT")],
           UNIT_MEASURE = paste0(x$currency, " if INDICATOR = STAT_VAL, else PN"),
-          EMBARGO_TIME = as.character(x$embargo_time))
+          EMBARGO_TIME = "set by the `embargo_time` rule")
   cat(sprintf("   %-13s= %s\n", names(fx), fx), sep = "")
   invisible(x)
 }

@@ -12,7 +12,8 @@
 #' The columns are in the order of the Matrix sheet, starting with `DATAFLOW`.
 #' @param breakdowns named list `B1`... as returned by [build_breakdowns()].
 #' @param setup a [tec_setup()] object: its sending country is written to REF_AREA
-#'   and its currency to UNIT_MEASURE of `STAT_VAL` rows, its embargo time to EMBARGO_TIME.
+#'   and its currency to UNIT_MEASURE of `STAT_VAL` rows; its `embargo_time` rule gives the
+#'   EMBARGO_TIME of the added combinations.
 #' @param obs_status OBS_STATUS of the added combinations (default `"A"`, normal value).
 #' @param conf_status CONF_STATUS of the added combinations (default `"F"`, free).
 #' @return list with `filled` (named list of completed tables) and `added`
@@ -48,7 +49,8 @@ fill_combinations <- function(breakdowns, setup, obs_status = "A", conf_status =
       have <- do.call(paste, c(lapply(d[key], as.character), sep = "|"))
       grid <- grid[!opt | do.call(paste, c(lapply(grid[key], as.character), sep = "|")) %in% have, ]
     }
-    d <- d[c(key, "OBS_VALUE", "OBS_STATUS", "CONF_STATUS")]
+    if (!"EMBARGO_TIME" %in% names(d)) d$EMBARGO_TIME <- NA_character_
+    d <- d[c(key, "OBS_VALUE", "OBS_STATUS", "CONF_STATUS", "EMBARGO_TIME")]
     extra <- dplyr::anti_join(d, grid, by = key)
     if (nrow(extra) > 0) stop(id, ": ", nrow(extra), " row(s) of our table are not among the rows required by the Matrix.", call. = FALSE)
 
@@ -56,6 +58,11 @@ fill_combinations <- function(breakdowns, setup, obs_status = "A", conf_status =
     new <- is.na(out$OBS_VALUE)
     out$OBS_VALUE[new] <- 0; out$OBS_STATUS[new] <- obs_status; out$CONF_STATUS[new] <- conf_status
     if (any(new)) {
+      # the embargo rule sees the added rows as cells without trade
+      cells <- out[new, key]
+      cells[] <- lapply(cells, as.character)
+      cells$ENT_VALUE <- 0; cells$CHF_VALUE <- 0; cells$CONF_STATUS <- conf_status; cells$OBS_STATUS <- obs_status
+      out$EMBARGO_TIME[new] <- .embargo_values(setup$embargo_time, cells)
       # report only the columns that vary in this breakdown (Matrix: `#` / `%`) and INDICATOR
       lay <- setup$layout[setup$layout$breakdown == id, ]
       varying <- c(lay$concept[is.na(lay$fixed)], "INDICATOR")
@@ -67,7 +74,6 @@ fill_combinations <- function(breakdowns, setup, obs_status = "A", conf_status =
     out$DATAFLOW <- .dataflow(id, setup$year)
     out$UNIT_MEASURE <- ifelse(out$INDICATOR == "STAT_VAL", setup$currency, "PN")
     out$DECIMALS <- setup$fixed[["DECIMALS"]]; out$UNIT_MULT <- setup$fixed[["UNIT_MULT"]]
-    out$EMBARGO_TIME <- setup$embargo_time
     filled[[id]] <- tibble::as_tibble(out[setup$column_order])
   }
   list(filled = filled, added = added)

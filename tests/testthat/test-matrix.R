@@ -17,7 +17,7 @@ test_that("the indicators of a breakdown come from the INDICATOR sheet of the Ma
     codes = list(INDICATOR = data.frame(code = c("ENT", "STAT_VAL"), Bx = c(FALSE, TRUE), By = TRUE),
                  FLOW = data.frame(code = c("M", "X"), Bx = TRUE, By = TRUE)),
     layout = data.frame(breakdown = c("Bx", "By"), concept = "COUNTERPART_AREA", fixed = "W1"),
-    fixed = c(FREQ = "A"), embargo_time = NA, currency = "CCY", obs_status = function(cells) "A",
+    fixed = c(FREQ = "A"), embargo_time = function(cells) NA_character_, currency = "CCY", obs_status = function(cells) "A",
     column_order = c("TABLE_IDENTIFIER", "FREQ", "COUNTERPART_AREA", "FLOW", "INDICATOR", "OBS_VALUE", "UNIT_MEASURE",
                      "OBS_STATUS", "CONF_STATUS", "EMBARGO_TIME"))
   tbl <- data.frame(FLOW = c("M", "X"), entid = 1:2, CHF_VALUE = c(10, 20))
