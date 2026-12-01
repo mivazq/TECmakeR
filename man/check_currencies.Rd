@@ -18,6 +18,6 @@ invisibly, a list with `missing_in_table` and `missing_in_matrix`.
 \description{
 The UNIT_MEASURE sheet of the Matrix lists the currencies that may be reported (and `PN`,
 pure number, which is ignored here). They should be exactly the currencies of the table of
-reporting countries ([reporting_countries_table()]); otherwise a warning says which are
-missing on either side.
+reporting countries ([reporting_countries_table()]). If not, a warning names the
+differences and asks to inform the maintainer; the execution continues.
 }

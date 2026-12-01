@@ -31,6 +31,7 @@ tec_setup <- function(matrix_path, year, sending_country, template_file, obs_sta
     stop("Template ", template_file, " does not look like a list of records (check its header).", call. = FALSE)
   codes <- read_matrix_codes(matrix_path)
   check_currencies(matrix_path)
+  check_countries(matrix_path)
   structure(list(
     year = as.integer(year), sending_country = sending_country,
     group = info$group, currency = info$currency, embargo_time = embargo_time, obs_status = obs_status,

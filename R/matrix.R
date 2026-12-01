@@ -30,12 +30,22 @@ read_matrix_codes <- function(path) {
   out[!is.na(out$code) & out$code != "", , drop = FALSE]
 }
 
+# One warning for a discrepancy between an internal list and the one of the Matrix
+.warn_discrepancy <- function(what, only_matrix, only_package) {
+  details <- c(if (length(only_matrix)) paste0("only in the Matrix: ", toString(only_matrix)),
+               if (length(only_package)) paste0("only in the package: ", toString(only_package)))
+  if (length(details))
+    warning("There is a discrepancy between the internal list of ", what, " and the one included in ",
+            "the DSD Matrix file (", paste(details, collapse = "; "), "). ",
+            "Please inform the maintainer of the package.", call. = FALSE)
+}
+
 #' Check the currencies of the Matrix against the table of reporting countries
 #'
 #' The UNIT_MEASURE sheet of the Matrix lists the currencies that may be reported (and `PN`,
 #' pure number, which is ignored here). They should be exactly the currencies of the table of
-#' reporting countries ([reporting_countries_table()]); otherwise a warning says which are
-#' missing on either side.
+#' reporting countries ([reporting_countries_table()]). If not, a warning names the
+#' differences and asks to inform the maintainer; the execution continues.
 #' @param path path to the Matrix .xlsx.
 #' @param currencies currencies to compare with (default: those of the table of reporting
 #'   countries).
@@ -45,12 +55,25 @@ check_currencies <- function(path, currencies = unique(reporting_countries$curre
   in_matrix <- setdiff(.read_code_sheet(path, "UNIT_MEASURE")$code, "PN")
   out <- list(missing_in_table = setdiff(in_matrix, currencies),
               missing_in_matrix = setdiff(currencies, in_matrix))
-  if (length(out$missing_in_table))
-    warning("Currencies in the Matrix (UNIT_MEASURE) but not in the table of reporting countries: ",
-            toString(out$missing_in_table), ".", call. = FALSE)
-  if (length(out$missing_in_matrix))
-    warning("Currencies in the table of reporting countries but not in the Matrix (UNIT_MEASURE): ",
-            toString(out$missing_in_matrix), ".", call. = FALSE)
+  .warn_discrepancy("currencies", out$missing_in_table, out$missing_in_matrix)
+  invisible(out)
+}
+
+#' Check the countries of the Matrix against the table of reporting countries
+#'
+#' The REF_AREA sheet of the Matrix lists the countries; they should be exactly those of the
+#' table of reporting countries ([reporting_countries_table()]). If not, a warning names the
+#' differences and asks to inform the maintainer; the execution continues.
+#' @param path path to the Matrix .xlsx.
+#' @param countries country codes to compare with (default: those of the table of reporting
+#'   countries).
+#' @return invisibly, a list with `missing_in_table` and `missing_in_matrix`.
+#' @export
+check_countries <- function(path, countries = reporting_countries$code) {
+  in_matrix <- .read_code_sheet(path, "REF_AREA")$code
+  out <- list(missing_in_table = setdiff(in_matrix, countries),
+              missing_in_matrix = setdiff(countries, in_matrix))
+  .warn_discrepancy("countries", out$missing_in_table, out$missing_in_matrix)
   invisible(out)
 }
 

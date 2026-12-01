@@ -1,12 +1,15 @@
-test_that("currencies of the Matrix are compared with a list of currencies, PN ignored", {
+test_that("lists of the Matrix are compared with the internal ones: one warning, execution continues", {
   skip_if_not_installed("writexl")
-  sheet <- data.frame(c("CL_UNIT", "PN", "EUR", "AAA", "BBB"), NA_character_, c("B1", "x", "x", "x", "x"))
+  sheet <- function(codes) data.frame(c("CL", codes), NA_character_, c("B1", rep("x", length(codes))))
   f <- tempfile(fileext = ".xlsx")
-  writexl::write_xlsx(list(UNIT_MEASURE = sheet), f, col_names = FALSE)
-  expect_silent(res <- check_currencies(f, c("EUR", "AAA", "BBB")))
-  expect_warning(expect_warning(res <- check_currencies(f, c("EUR", "AAA", "CCC")), "not in the table"), "not in the Matrix")
-  expect_equal(res$missing_in_table, "BBB")
-  expect_equal(res$missing_in_matrix, "CCC")
+  writexl::write_xlsx(list(UNIT_MEASURE = sheet(c("PN", "EUR", "AAA", "BBB")), REF_AREA = sheet(c("AA", "BB"))),
+                      f, col_names = FALSE)
+  expect_silent(check_currencies(f, c("EUR", "AAA", "BBB")))           # PN is ignored
+  expect_silent(check_countries(f, c("AA", "BB")))
+  expect_warning(res <- check_currencies(f, c("EUR", "AAA", "CCC")), "discrepancy.*currencies.*inform the maintainer")
+  expect_equal(res$missing_in_table, "BBB"); expect_equal(res$missing_in_matrix, "CCC")
+  expect_warning(res <- check_countries(f, c("AA", "CC")), "discrepancy.*countries.*inform the maintainer")
+  expect_equal(res$missing_in_table, "BB"); expect_equal(res$missing_in_matrix, "CC")
 })
 
 test_that("the indicators of a breakdown come from the INDICATOR sheet of the Matrix", {

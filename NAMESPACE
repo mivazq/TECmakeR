@@ -8,6 +8,7 @@ export(add_nace_section)
 export(build_breakdowns)
 export(build_priority)
 export(check_base_table)
+export(check_countries)
 export(check_currencies)
 export(dataset_order)
 export(expand_activity)
@@ -30,12 +31,8 @@ export(tec_setup)
 export(trade_population)
 export(type_trader_from_flows)
 export(write_fill_report)
-importFrom(rlang,
-  ":=",
-  .data
-)
+importFrom(rlang,":=")
+importFrom(rlang,.data)
 importFrom(stats,setNames)
-importFrom(utils,
-  head,
-  tail
-)
+importFrom(utils,head)
+importFrom(utils,tail)
