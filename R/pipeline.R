@@ -23,7 +23,7 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
                                     cleanup = TRUE) {
   .warn_no_primary(datasets)
   mask <- .read_dimension_mask(setup$matrix_path)
-  rules <- .read_validation_rules(rules_file, setup$year, setup$group)
+  rules <- .read_validation_rules(rules_file, setup$year, setup$reporting_group)
   metadata <- list(reference_year = setup$year, sending_country = setup$sending_country)
 
   validation0 <- .run_validation(datasets, rules, mask, metadata)

@@ -62,7 +62,7 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 
 ## Notes
 
-* Reporting country: group (`MS` or `EFTA&CC`) and currency come from `reporting_countries_table()`
+* Reporting country: reporting group (`MS` or `EFTA&CC`) and currency come from `reporting_countries_table()`
   (source: `data-raw/reporting_countries.csv`; please check it, rebuild with `data-raw/build_sysdata.R`).
   Where the Matrix marks COUNTERPART_AREA as partly used (`%`), member states report W1, B00 and D0,
   EFTA&CC countries only W1 (fixed).
@@ -74,7 +74,7 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 R code (`R/`):
 * `TECmakeR-package.R`: package header.
 * `setup.R`: `tec_setup()` (year, country and the Matrix) and its print method.
-* `countries.R`: reporter info (group MS or EFTA&CC, currency) and the table of reporting countries.
+* `countries.R`: reporter info (reporting group MS or EFTA&CC, currency) and the table of reporting countries.
 * `matrix.R`: reads the Eurostat Matrix workbook (allowed codes, layout) and checks its countries and currencies against the internal tables.
 * `variables.R`: derived variables (class bands, type trader, trade population BR/PI/NCL, `is_BRM`).
 * `nace.R`: NACE section lookup and revision handling.

@@ -69,9 +69,9 @@ OPS <- "<=|>=|<>|!=|=|<|>"
 # Asterisks at the end of the RULE_ID:
 #   *   Member States only            **  EFTA&CC only
 #   *** Member States everywhere, EFTA&CC only in B3 and B4
-.read_validation_rules <- function(file, year, group) {
-  if (!group %in% c("EFTA&CC", "MS"))
-    stop("`group` must be 'EFTA&CC' or 'MS'.", call. = FALSE)
+.read_validation_rules <- function(file, year, reporting_group) {
+  if (!reporting_group %in% c("EFTA&CC", "MS"))
+    stop("`reporting_group` must be 'EFTA&CC' or 'MS'.", call. = FALSE)
   raw <- readxl::read_excel(file, sheet = "Sheet1", col_names = FALSE,
                             col_types = "text", .name_repair = "minimal")
   header_row <- which(apply(raw, 1, function(r) any(trimws(r) %in% "RULE_ID")))[1]
@@ -105,12 +105,12 @@ OPS <- "<=|>=|<>|!=|=|<|>"
   stars <- nchar(gsub("[^*]", "", rules$rule_id))
   rules <- rules[
     !blank(rules$rule_id) &
-      !(group == "EFTA&CC" & stars == 1) & !(group == "MS" & stars == 2) &
+      !(reporting_group == "EFTA&CC" & stars == 1) & !(reporting_group == "MS" & stars == 2) &
       (is.na(rules$year_start) | rules$year_start <= year) &
       (is.na(rules$year_end) | rules$year_end >= year), ,
     drop = FALSE
   ]
-  if (group == "EFTA&CC") {
+  if (reporting_group == "EFTA&CC") {
     three <- nchar(gsub("[^*]", "", rules$rule_id)) == 3
     rules$applicable[three] <- lapply(rules$applicable[three], intersect, c("B3", "B4"))
   }

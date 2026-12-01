@@ -20,12 +20,12 @@ tec_setup <- function(matrix_path, year, sending_country) {
   .check_countries(matrix_path)
   structure(list(
     year = as.integer(year), sending_country = sending_country,
-    group = info$group, currency = info$currency, embargo_format = .read_embargo_format(matrix_path),
+    reporting_group = info$reporting_group, currency = info$currency, embargo_format = .read_embargo_format(matrix_path),
     # values identical in every row of every dataset
     fixed = c(FREQ = "A", TIME_PERIOD = as.character(year), REF_AREA = sending_country,
               DECIMALS = "0", UNIT_MULT = "0"),
     matrix_path = matrix_path, column_order = column_order, dimensions = dimensions, codes = codes,
-    layout = .read_matrix_layout(matrix_path, codes, info$group),
+    layout = .read_matrix_layout(matrix_path, codes, info$reporting_group),
     aggregates = .activity_aggregates(codes),
     priority = .build_priority(codes)),
     class = "tec_setup")
@@ -34,7 +34,7 @@ tec_setup <- function(matrix_path, year, sending_country) {
 #' @export
 print.tec_setup <- function(x, ...) {
   name <- reporting_countries$name[reporting_countries$code == x$sending_country]
-  role <- c(MS = "EU Member State", `EFTA&CC` = "EFTA Member or EU Candidate Country")[[x$group]]
+  role <- c(MS = "EU Member State", `EFTA&CC` = "EFTA Member or EU Candidate Country")[[x$reporting_group]]
   cat("TEC ", x$year, " setup for ", name, " (Reporting as ", role, ")\n", sep = "")
   cat("Fixed concepts:\n")
   fx <- c(x$fixed[c("FREQ", "TIME_PERIOD", "REF_AREA", "DECIMALS", "UNIT_MULT")],

@@ -72,8 +72,8 @@
 }
 
 # Which concepts vary in which breakdown, and fixed values of the others
-.read_matrix_layout <- function(path, codes = .read_matrix_codes(path), reporter_group) {
-  stopifnot("`reporter_group` must be 'MS' or 'EFTA&CC'" = reporter_group %in% c("MS", "EFTA&CC"))
+.read_matrix_layout <- function(path, codes = .read_matrix_codes(path), reporting_group) {
+  stopifnot("`reporting_group` must be 'MS' or 'EFTA&CC'" = reporting_group %in% c("MS", "EFTA&CC"))
   m <- as.data.frame(readxl::read_excel(path, sheet = "Matrix", col_names = FALSE,
                                         col_types = "text", .name_repair = "minimal"))
   hr <- which(trimws(m[[2]]) == "TABLE_IDENTIFIER")[1]
@@ -87,7 +87,7 @@
       fixed <- if (cell %in% c("#", "%")) NA_character_ else cell
       # COUNTERPART_AREA is marked `%` in the breakdowns without country detail: member
       # states report W1, B00 and D0, EFTA&CC countries only W1 (= fixed)
-      if (cell == "%" && cn == "COUNTERPART_AREA" && reporter_group == "EFTA&CC") fixed <- "W1"
+      if (cell == "%" && cn == "COUNTERPART_AREA" && reporting_group == "EFTA&CC") fixed <- "W1"
       data.frame(breakdown = b, concept = cn, fixed = fixed, stringsAsFactors = FALSE)
     }))
   }))
