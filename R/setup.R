@@ -22,16 +22,16 @@
 #' @return object of class `tec_setup` (a list).
 #' @export
 tec_setup <- function(matrix_path, year, sending_country, template_file, obs_status = function(cells) "A", embargo_time = NA) {
-  info <- reporter_info(sending_country, year)
+  info <- .reporter_info(sending_country, year)
   if (inherits(embargo_time, "Date")) embargo_time <- format(embargo_time, "%Y-%m-%d")
   stopifnot("`obs_status` must be a function" = is.function(obs_status))
   if (length(embargo_time) != 1) stop("`embargo_time` must be a single value.", call. = FALSE)
   column_order <- names(data.table::fread(file = template_file, nrows = 0, colClasses = "character"))
   if (anyDuplicated(column_order) || !"TABLE_IDENTIFIER" %in% column_order)
     stop("Template ", template_file, " does not look like a list of records (check its header).", call. = FALSE)
-  codes <- read_matrix_codes(matrix_path)
-  check_currencies(matrix_path)
-  check_countries(matrix_path)
+  codes <- .read_matrix_codes(matrix_path)
+  .check_currencies(matrix_path)
+  .check_countries(matrix_path)
   structure(list(
     year = as.integer(year), sending_country = sending_country,
     group = info$group, currency = info$currency, embargo_time = embargo_time, obs_status = obs_status,
@@ -39,9 +39,9 @@ tec_setup <- function(matrix_path, year, sending_country, template_file, obs_sta
     fixed = c(FREQ = "A", TIME_PERIOD = as.character(year), REF_AREA = sending_country,
               DECIMALS = "0", UNIT_MULT = "0"),
     matrix_path = matrix_path, column_order = column_order, codes = codes,
-    layout = read_matrix_layout(matrix_path, codes, info$group),
-    aggregates = activity_aggregates(codes),
-    priority = build_priority(codes)),
+    layout = .read_matrix_layout(matrix_path, codes, info$group),
+    aggregates = .activity_aggregates(codes),
+    priority = .build_priority(codes)),
     class = "tec_setup")
 }
 

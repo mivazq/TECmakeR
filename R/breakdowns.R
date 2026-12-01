@@ -61,11 +61,11 @@
 }
 
 # Indicators of breakdown `id`: as listed in the INDICATOR sheet of the Matrix (no defaults)
-.indicators <- function(setup, id) matrix_codes(setup$codes, "INDICATOR", id)
+.indicators <- function(setup, id) .matrix_codes(setup$codes, "INDICATOR", id)
 
 .check_codes <- function(tbl, setup, id) {
   for (cn in intersect(names(setup$codes), names(tbl))) {
-    ok <- matrix_codes(setup$codes, cn, id)
+    ok <- .matrix_codes(setup$codes, cn, id)
     bad <- setdiff(unique(as.character(tbl[[cn]])), ok)
     if (length(bad)) stop(id, ": ", cn, " code(s) not allowed in the Matrix: ", toString(bad), call. = FALSE)
   }
@@ -74,7 +74,7 @@
 
 # Activity expansion for breakdown `id`
 .activity <- function(tbl, setup, id)
-  expand_activity(tbl, matrix_codes(setup$codes, "ACTIVITY", id), setup$aggregates)
+  .expand_activity(tbl, .matrix_codes(setup$codes, "ACTIVITY", id), setup$aggregates)
 
 # Does COUNTERPART_AREA vary in this breakdown? (always in B3/B4; elsewhere only for
 # member states, who report W1, B00 and D0; EFTA&CC countries report W1 only)
@@ -87,44 +87,44 @@
 # taken from the three columns of the base table wherever the code occurs, plus W1
 .counterpart <- function(tbl, setup, id) {
   stopifnot("Counterpart columns missing" = all(c("country_isoalpha2", "geo_area", "eco_area") %in% names(tbl)))
-  cp <- matrix_codes(setup$codes, "COUNTERPART_AREA", id)
+  cp <- .matrix_codes(setup$codes, "COUNTERPART_AREA", id)
   parts <- lapply(c("country_isoalpha2", "geo_area", "eco_area"), function(col)
     tbl[tbl[[col]] %in% cp, , drop = FALSE] |> dplyr::mutate(COUNTERPART_AREA = .data[[col]]))
   dplyr::bind_rows(c(parts, list(dplyr::mutate(tbl, COUNTERPART_AREA = "W1"))))
 }
 
 # B1: ACTIVITY -------------------------------------------------------------------
-tec_B1 <- function(b, setup) {
+.tec_B1 <- function(b, setup) {
   b |> .activity(setup, "B1") |> .cp(setup, "B1") |> .finish(setup, "B1", c("FLOW", "ACTIVITY"))
 }
 
 # B2: ACTIVITY x NUMBER_EMPL -----------------------------------------------------
-tec_B2 <- function(b, setup) {
+.tec_B2 <- function(b, setup) {
   b |> .activity(setup, "B2") |> .cp(setup, "B2") |> .with_total("NUMBER_EMPL") |>
     .finish(setup, "B2", c("FLOW", "ACTIVITY", "NUMBER_EMPL"))
 }
 
 # B3: ACTIVITY x COUNTERPART_AREA ------------------------------------------------
-tec_B3 <- function(b, setup) {
+.tec_B3 <- function(b, setup) {
   b |> .activity(setup, "B3") |> .cp(setup, "B3") |>
     .finish(setup, "B3", c("FLOW", "COUNTERPART_AREA", "ACTIVITY"))
 }
 
 # B4: NUMBER_EMPL x COUNTERPART_AREA ---------------------------------------------
-tec_B4 <- function(b, setup) {
+.tec_B4 <- function(b, setup) {
   b |> .cp(setup, "B4") |> .with_total("NUMBER_EMPL") |>
     .finish(setup, "B4", c("FLOW", "COUNTERPART_AREA", "NUMBER_EMPL"))
 }
 
 # B5: ACTIVITY x NUMBER_PARTNERS -------------------------------------------------
-tec_B5 <- function(b, setup) {
+.tec_B5 <- function(b, setup) {
   b |> .activity(setup, "B5") |> .cp(setup, "B5") |> .with_total("NUMBER_PARTNERS") |>
     .finish(setup, "B5", c("FLOW", "ACTIVITY", "NUMBER_PARTNERS"))
 }
 
 # B6: ACTIVITY x TOP_ENTERPRISES -------------------------------------------------
-tec_B6 <- function(b, setup) {
-  tops <- matrix_codes(setup$codes, "TOP_ENTERPRISES", "B6")
+.tec_B6 <- function(b, setup) {
+  tops <- .matrix_codes(setup$codes, "TOP_ENTERPRISES", "B6")
   n_top <- c(as.numeric(sub("^T", "", tops[tops != "_T"])), Inf)
   names(n_top) <- c(tops[tops != "_T"], "_T")
   x <- .activity(b, setup, "B6") |> .cp(setup, "B6")
@@ -142,7 +142,7 @@ tec_B6 <- function(b, setup) {
 }
 
 # B7: ACTIVITY x TYPE_TRADER -----------------------------------------------------
-tec_B7 <- function(b, setup) {
+.tec_B7 <- function(b, setup) {
   # also totals across FLOW
   x <- b |> .activity(setup, "B7") |> .cp(setup, "B7") |> .with_total("TYPE_TRADER")
   x |> dplyr::bind_rows(dplyr::mutate(x, FLOW = "_T")) |>
@@ -150,13 +150,13 @@ tec_B7 <- function(b, setup) {
 }
 
 # B8: ACTIVITY x EXPORTS_INTENSITY -----------------------------------------------
-tec_B8 <- function(b, setup) {
+.tec_B8 <- function(b, setup) {
   b |> .activity(setup, "B8") |> .cp(setup, "B8") |> .with_total("EXPORTS_INTENSITY") |>
     .finish(setup, "B8", c("FLOW", "ACTIVITY", "EXPORTS_INTENSITY"))
 }
 
 # B9: ACTIVITY x TYPE_CONTROL ----------------------------------------------------
-tec_B9 <- function(b, setup) {
+.tec_B9 <- function(b, setup) {
   # D = DI + DM
   x <- b |> .activity(setup, "B9") |> .cp(setup, "B9") |> .with_total("TYPE_CONTROL")
   x |> dplyr::bind_rows(x |> dplyr::filter(.data$TYPE_CONTROL %in% c("DI", "DM")) |>
@@ -165,7 +165,7 @@ tec_B9 <- function(b, setup) {
 }
 
 # B10: ACTIVITY x PRODUCT --------------------------------------------------------
-tec_B10 <- function(b, setup) {
+.tec_B10 <- function(b, setup) {
   b |> .activity(setup, "B10") |> .cp(setup, "B10") |> .with_total("PRODUCT") |>
     .finish(setup, "B10", c("FLOW", "ACTIVITY", "PRODUCT"))
 }
@@ -174,7 +174,7 @@ tec_B10 <- function(b, setup) {
 # Private individuals and non-resident traders must carry pseudo ids that
 # include a postcode suffix, so the number of distinct `entid` is their number
 # of traders (see the BAZG `prepare_base`).
-tec_B11 <- function(base_all, setup) {
+.tec_B11 <- function(base_all, setup) {
   base_all <- .cp(base_all, setup, "B11")
   keep_cols <- c("FLOW", "TRADE_POPULATION", "entid", "CHF_VALUE", "COUNTERPART_AREA")
   x <- base_all |> dplyr::select(dplyr::any_of(keep_cols))
@@ -205,9 +205,9 @@ tec_B11 <- function(base_all, setup) {
 build_breakdowns <- function(base, setup, ids = 1:11) {
   base <- check_base_table(base, setup$codes, setup$year)
   base_BR <- base[base$TRADE_POPULATION == "BR", ]
-  fns <- list(B1 = tec_B1, B2 = tec_B2, B3 = tec_B3, B4 = tec_B4, B5 = tec_B5, B6 = tec_B6,
-              B7 = tec_B7, B8 = tec_B8, B9 = tec_B9, B10 = tec_B10, B11 = tec_B11)
+  fns <- list(B1 = .tec_B1, B2 = .tec_B2, B3 = .tec_B3, B4 = .tec_B4, B5 = .tec_B5, B6 = .tec_B6,
+              B7 = .tec_B7, B8 = .tec_B8, B9 = .tec_B9, B10 = .tec_B10, B11 = .tec_B11)
   res <- lapply(fns[paste0("B", ids)], function(f)
-    if (identical(f, tec_B11)) f(base, setup) else f(base_BR, setup))
+    if (identical(f, .tec_B11)) f(base, setup) else f(base_BR, setup))
   res
 }

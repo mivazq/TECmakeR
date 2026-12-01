@@ -4,11 +4,11 @@ test_that("lists of the Matrix are compared with the internal ones: one warning,
   f <- tempfile(fileext = ".xlsx")
   writexl::write_xlsx(list(UNIT_MEASURE = sheet(c("PN", "EUR", "AAA", "BBB")), REF_AREA = sheet(c("AA", "BB"))),
                       f, col_names = FALSE)
-  expect_silent(check_currencies(f, c("EUR", "AAA", "BBB")))           # PN is ignored
-  expect_silent(check_countries(f, c("AA", "BB")))
-  expect_warning(res <- check_currencies(f, c("EUR", "AAA", "CCC")), "discrepancy.*currencies.*inform the maintainer")
+  expect_silent(.check_currencies(f, c("EUR", "AAA", "BBB")))           # PN is ignored
+  expect_silent(.check_countries(f, c("AA", "BB")))
+  expect_warning(res <- .check_currencies(f, c("EUR", "AAA", "CCC")), "discrepancy.*currencies.*inform the maintainer")
   expect_equal(res$missing_in_table, "BBB"); expect_equal(res$missing_in_matrix, "CCC")
-  expect_warning(res <- check_countries(f, c("AA", "CC")), "discrepancy.*countries.*inform the maintainer")
+  expect_warning(res <- .check_countries(f, c("AA", "CC")), "discrepancy.*countries.*inform the maintainer")
   expect_equal(res$missing_in_table, "BB"); expect_equal(res$missing_in_matrix, "CC")
 })
 

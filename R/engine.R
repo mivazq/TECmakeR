@@ -3,7 +3,7 @@
 OPS <- "<=|>=|<>|!=|=|<|>"
 
 # One result row. Every check returns one of these.
-res <- function(status, message = "", group = NA, actual = NA, expected = NA) {
+.res <- function(status, message = "", group = NA, actual = NA, expected = NA) {
   data.frame(
     STATUS = status, GROUP = as.character(group), ACTUAL = as.character(actual),
     EXPECTED = as.character(expected), MESSAGE = message, stringsAsFactors = FALSE
@@ -11,22 +11,22 @@ res <- function(status, message = "", group = NA, actual = NA, expected = NA) {
 }
 
 # PASS / FAIL row from a logical.
-verdict <- function(ok, actual, expected, ...) {
+.verdict <- function(ok, actual, expected, ...) {
   ok <- isTRUE(ok)
-  res(if (ok) "PASS" else "FAIL", if (ok) "Rule satisfied" else "Rule failed",
+  .res(if (ok) "PASS" else "FAIL", if (ok) "Rule satisfied" else "Rule failed",
       actual = actual, expected = expected, ...)
 }
 
 # Abort the current check with a status other than PASS / FAIL.
-# Caught in run_rule() and by_group(), where it becomes a result row.
-fail <- function(status, ...) {
+# Caught in .run_rule() and .by_group(), where it becomes a result row.
+.fail <- function(status, ...) {
   stop(structure(
     class = c("rule_status", "error", "condition"),
     list(message = paste0(...), status = status, call = NULL)
   ))
 }
 
-compare <- function(x, op, y, tol = 1e-8) {
+.compare <- function(x, op, y, tol = 1e-8) {
   switch(op,
          "=" = abs(x - y) <= tol,
          "<>" = , "!=" = abs(x - y) > tol,
@@ -36,12 +36,12 @@ compare <- function(x, op, y, tol = 1e-8) {
 }
 
 # "A, B; 'C'" -> c("A", "B", "C"). Tuples such as "(M,OWT)" stay together.
-split_list <- function(x) {
+.split_list <- function(x) {
   x <- strsplit(x, "[,;](?![^()]*\\))", perl = TRUE)[[1]]
   gsub("^['\"]|['\"]$", "", trimws(x))
 }
 
-rx <- function(pattern, x) {
+.rx <- function(pattern, x) {
   regmatches(x, regexec(pattern, x, ignore.case = TRUE, perl = TRUE))[[1]]
 }
 
@@ -50,7 +50,7 @@ rx <- function(pattern, x) {
 
 # Logical matrix: breakdowns (B1..B11, column B) x variables (E:P, names in row 1).
 # TRUE where the variable has several dimensions in the breakdown (# or %).
-read_dimension_mask <- function(file) {
+.read_dimension_mask <- function(file) {
   m <- as.matrix(readxl::read_excel(
     file, sheet = "Matrix", range = "A1:Y12",
     col_names = FALSE, .name_repair = "minimal"
@@ -69,7 +69,7 @@ read_dimension_mask <- function(file) {
 # Asterisks at the end of the RULE_ID:
 #   *   Member States only            **  EFTA&CC only
 #   *** Member States everywhere, EFTA&CC only in B3 and B4
-read_validation_rules <- function(file, year, group) {
+.read_validation_rules <- function(file, year, group) {
   if (!group %in% c("EFTA&CC", "MS"))
     stop("`group` must be 'EFTA&CC' or 'MS'.", call. = FALSE)
   raw <- readxl::read_excel(file, sheet = "Sheet1", col_names = FALSE,
@@ -120,7 +120,7 @@ read_validation_rules <- function(file, year, group) {
 
 # 4. WHERE CONDITIONS ----------------------------------------------------------
 
-split_where <- function(expression) {
+.split_where <- function(expression) {
   # No word boundary required before WHERE: readxl drops the blank in "<>1 WHERE"
   # of one rich-text cell.
   pos <- regexpr("(?<![A-Z_])WHERE\\b", expression, ignore.case = TRUE, perl = TRUE)
@@ -145,18 +145,18 @@ split_where <- function(expression) {
 
 # Row filter such as INDICATOR=ENT, FLOW IN (M, X), OBS_VALUE=0 or
 # REF_AREA=COUNTERPART_AREA. Parentheses carry no meaning here and are dropped.
-apply_condition <- function(df, condition) {
-  m <- rx(paste0("^(\\w+)\\s*(NOT IN|IN|", OPS, ")\\s*(.+)$"), gsub("[()]", "", condition))
+.apply_condition <- function(df, condition) {
+  m <- .rx(paste0("^(\\w+)\\s*(NOT IN|IN|", OPS, ")\\s*(.+)$"), gsub("[()]", "", condition))
   if (!length(m)) stop("Cannot parse WHERE condition: ", condition)
 
   x <- df[[m[2]]]
   op <- switch(toupper(m[3]), "IN" = "=", "NOT IN" = "<>", m[3])
-  values <- split_list(m[4])
+  values <- .split_list(m[4])
   x_num <- suppressWarnings(as.numeric(as.character(x)))
   value_num <- suppressWarnings(as.numeric(values))
 
   keep <- if (length(values) == 1 && !is.na(value_num) && !all(is.na(x_num))) {
-    compare(x_num, op, value_num)
+    .compare(x_num, op, value_num)
   } else {
     if (!op %in% c("=", "<>", "!=")) stop("Unsupported WHERE operator for text: ", op)
     hit <- if (length(values) == 1 && values %in% names(df)) {
@@ -175,32 +175,32 @@ apply_condition <- function(df, condition) {
 
 # The column(s) a rule is about. A concept such as FLOW_TYPE_TRADER refers to
 # two columns (FLOW, TYPE_TRADER), addressed in rules by tuples like (M,OWT).
-concept_columns <- function(concept, columns) {
+.concept_columns <- function(concept, columns) {
   if (concept %in% columns) return(concept)
   hit <- which(outer(columns, columns, paste, sep = "_") == concept, arr.ind = TRUE)
-  if (!nrow(hit)) fail("UNSUPPORTED", "Concept is not a column of the dataset: ", concept)
+  if (!nrow(hit)) .fail("UNSUPPORTED", "Concept is not a column of the dataset: ", concept)
   columns[hit[1, ]]
 }
 
 # One data.frame per combination of the grouping dimensions.
-split_groups <- function(df, dims) {
+.split_groups <- function(df, dims) {
   if (!length(dims)) return(list(df))
   key <- do.call(paste, c(lapply(df[dims], as.character), sep = "\r"))
   split(df, factor(key, levels = unique(key)))
 }
 
 # Run check(group) on every combination of the grouping dimensions.
-by_group <- function(df, dims, check) {
+.by_group <- function(df, dims, check) {
   if (!nrow(df)) {
-    return(res("MISSING_OBSERVATION", "No observations available after filtering"))
+    return(.res("MISSING_OBSERVATION", "No observations available after filtering"))
   }
 
-  groups <- split_groups(df, dims)
+  groups <- .split_groups(df, dims)
 
   do.call(rbind, lapply(groups, function(g) {
     out <- tryCatch(
       check(g),
-      rule_status = function(e) res(e$status, conditionMessage(e))
+      rule_status = function(e) .res(e$status, conditionMessage(e))
     )
     out$GROUP <- if (length(dims)) {
       paste0(dims, "=", vapply(g[dims], function(v) as.character(v[1]), ""),
@@ -213,15 +213,15 @@ by_group <- function(df, dims, check) {
 }
 
 # OBS_VALUE of one category (or tuple) within a group.
-lookup <- function(g, term) {
-  if (is.null(g$OBS_VALUE)) fail("UNSUPPORTED", "OBS_VALUE column not found")
+.lookup <- function(g, term) {
+  if (is.null(g$OBS_VALUE)) .fail("UNSUPPORTED", "OBS_VALUE column not found")
   hit <- which(g$.concept == term)
 
-  if (!length(hit)) fail("MISSING_OBSERVATION", "Missing observation: ", term)
-  if (length(hit) > 1) fail("DUPLICATE_OBSERVATION", "More than one observation: ", term)
+  if (!length(hit)) .fail("MISSING_OBSERVATION", "Missing observation: ", term)
+  if (length(hit) > 1) .fail("DUPLICATE_OBSERVATION", "More than one observation: ", term)
 
   value <- suppressWarnings(as.numeric(as.character(g$OBS_VALUE[hit])))
-  if (is.na(value)) fail("MISSING_VALUE", "OBS_VALUE is missing or non-numeric: ", term)
+  if (is.na(value)) .fail("MISSING_VALUE", "OBS_VALUE is missing or non-numeric: ", term)
   value
 }
 
@@ -231,29 +231,29 @@ lookup <- function(g, term) {
 # A = B + C, A >= MAX(B; C), A >= 0, M = X = _T, (M,OWT) + (X,OWT) = (_T,_T)
 # Each side is a sum or a MAX of categories, tuples or numbers.
 # Returns a function(group) giving list(ok, actual, expected).
-comparison <- function(expr) {
+.comparison <- function(expr) {
   expr <- gsub("=>", ">=", expr, fixed = TRUE)
   ops <- regmatches(expr, gregexpr(OPS, expr))[[1]]
   sides <- trimws(strsplit(expr, OPS)[[1]])
   if (!length(ops) || length(sides) != length(ops) + 1 || any(sides == "")) {
-    fail("UNSUPPORTED", "Cannot parse expression: ", expr)
+    .fail("UNSUPPORTED", "Cannot parse expression: ", expr)
   }
 
   sides <- lapply(sides, function(side) {
-    mx <- rx("^MAX\\s*\\((.*)\\)$", side)
-    terms <- if (length(mx)) split_list(mx[2]) else strsplit(side, "+", fixed = TRUE)[[1]]
+    mx <- .rx("^MAX\\s*\\((.*)\\)$", side)
+    terms <- if (length(mx)) .split_list(mx[2]) else strsplit(side, "+", fixed = TRUE)[[1]]
     list(fun = if (length(mx)) max else sum, terms = gsub("\\s", "", terms))
   })
 
   function(g) {
     value <- vapply(sides, function(side) {
       side$fun(vapply(side$terms, function(term) {
-        if (grepl("^-?[0-9.]+$", term)) as.numeric(term) else lookup(g, term)
+        if (grepl("^-?[0-9.]+$", term)) as.numeric(term) else .lookup(g, term)
       }, numeric(1)))
     }, numeric(1))
     n <- length(value)
     list(
-      ok = all(mapply(compare, value[-n], ops, value[-1])),
+      ok = all(mapply(.compare, value[-n], ops, value[-1])),
       actual = value[1], expected = paste(ops, value[-1], collapse = " ")
     )
   }
@@ -261,42 +261,42 @@ comparison <- function(expr) {
 
 # COUNT FLAG = C OR D (A, B, C) <> 1  ->  categories, operator, numbers
 # (also the notation COUNT FLAG=(C OR D) IN (A, B, C) <> 1)
-parse_conf <- function(expr) {
-  m <- rx(paste0(
+.parse_conf <- function(expr) {
+  m <- .rx(paste0(
     "^COUNT\\s+FLAG\\s*=?\\s*(?:\\(\\s*C\\s+OR\\s+D\\s*\\)|C\\s+OR\\s+D)\\s*(?:IN\\s*)?\\((.*)\\)\\s*(", OPS,
     ")\\s*(?:OR\\s*\\()?([0-9, ]+)\\)?$"
   ), expr)
-  if (!length(m)) fail("UNSUPPORTED", "Cannot parse CONF expression: ", expr)
-  list(categories = gsub("\\s", "", split_list(m[2])), op = m[3],
-       numbers = as.numeric(split_list(m[4])))
+  if (!length(m)) .fail("UNSUPPORTED", "Cannot parse CONF expression: ", expr)
+  list(categories = gsub("\\s", "", .split_list(m[2])), op = m[3],
+       numbers = as.numeric(.split_list(m[4])))
 }
 
 # Parse a rule once and return a function(group) that checks one group.
-compile_rule <- function(expr, concept) {
+.compile_rule <- function(expr, concept) {
 
   # COUNT FLAG = C OR D (A, B, C) <> 1      (also: <> OR(1,2))
   if (grepl("^COUNT\\s+FLAG", expr, ignore.case = TRUE)) {
-    conf <- parse_conf(expr)
+    conf <- .parse_conf(expr)
     categories <- conf$categories; op <- conf$op; numbers <- conf$numbers
     all_or_any <- if (op %in% c("<>", "!=")) all else any
 
     return(function(g) {
-      if (is.null(g$CONF_STATUS)) fail("UNSUPPORTED", "CONF_STATUS column not found")
+      if (is.null(g$CONF_STATUS)) .fail("UNSUPPORTED", "CONF_STATUS column not found")
       if (length(missing <- setdiff(categories, g$.concept))) {
-        fail("MISSING_OBSERVATION", "Missing confidentiality categories: ", toString(missing))
+        .fail("MISSING_OBSERVATION", "Missing confidentiality categories: ", toString(missing))
       }
       flags <- toupper(as.character(g$CONF_STATUS[g$.concept %in% categories]))
       count <- sum(flags %in% c("C", "D"))
-      verdict(all_or_any(compare(count, op, numbers)), count, paste(op, toString(numbers)))
+      .verdict(all_or_any(.compare(count, op, numbers)), count, paste(op, toString(numbers)))
     })
   }
 
   # NOT EXIST(category)
-  if (length(m <- rx("^NOT\\s+EXIST\\s*\\((.*)\\)$", expr))) {
+  if (length(m <- .rx("^NOT\\s+EXIST\\s*\\((.*)\\)$", expr))) {
     category <- gsub("\\s", "", m[2])
     return(function(g) {
       exists <- category %in% g$.concept
-      res(if (exists) "FAIL" else "PASS",
+      .res(if (exists) "FAIL" else "PASS",
           if (exists) "Forbidden category exists" else "Category does not exist",
           actual = if (exists) "Exists" else "Does not exist",
           expected = paste("NOT EXIST", category))
@@ -304,52 +304,52 @@ compile_rule <- function(expr, concept) {
   }
 
   # IF A > 0 THEN B > 0
-  if (length(m <- rx("^IF\\s+(.+?)\\s+THEN\\s+(.+)$", expr))) {
-    condition <- comparison(m[2])
-    consequence <- comparison(m[3])
+  if (length(m <- .rx("^IF\\s+(.+?)\\s+THEN\\s+(.+)$", expr))) {
+    condition <- .comparison(m[2])
+    consequence <- .comparison(m[3])
     return(function(g) {
       # A category that was not delivered (e.g. the voluntary TRDR for PI) cannot be > 0:
       # the IF part is then false. The THEN part still reports a missing category.
       applies <- tryCatch(isTRUE(condition(g)$ok), rule_status = function(e) {
         if (identical(e$status, "MISSING_OBSERVATION")) FALSE else stop(e)
       })
-      if (!applies) return(res("PASS", "IF condition is false or its category was not delivered"))
+      if (!applies) return(.res("PASS", "IF condition is false or its category was not delivered"))
       r <- consequence(g)
-      verdict(r$ok, r$actual, r$expected)
+      .verdict(r$ok, r$actual, r$expected)
     })
   }
 
   # CONF_STATUS <> C (checked on all filtered rows, not per group)
   if (concept == "CONF_STATUS" &&
-      length(m <- rx("^CONF_STATUS\\s*(<>|!=|=)\\s*(\\w+)$", expr))) {
+      length(m <- .rx("^CONF_STATUS\\s*(<>|!=|=)\\s*(\\w+)$", expr))) {
     return(structure(ungrouped = TRUE, function(g) {
       ok <- (as.character(g$CONF_STATUS) == m[3]) == (m[2] == "=")
-      verdict(!any(!ok, na.rm = TRUE), toString(unique(g$CONF_STATUS)), paste(m[2], m[3]))
+      .verdict(!any(!ok, na.rm = TRUE), toString(unique(g$CONF_STATUS)), paste(m[2], m[3]))
     }))
   }
 
   # Everything else is a comparison.
-  check <- comparison(expr)
+  check <- .comparison(expr)
   function(g) {
     r <- check(g)
-    verdict(r$ok, r$actual, r$expected)
+    .verdict(r$ok, r$actual, r$expected)
   }
 }
 
 # CT: record counts and EDAMIS metadata, checked on the whole dataset.
-check_ct <- function(expr, df, datasets, metadata) {
+.check_ct <- function(expr, df, datasets, metadata) {
 
   # COUNT(*) FROM B1 <= 2760      (also: = OR(39,42), <> OR(1,2))
-  m <- rx(paste0(
+  m <- .rx(paste0(
     "^COUNT\\s*\\(\\s*\\*\\s*\\)\\s*FROM\\s*(B\\d+)\\s*(", OPS, ")\\s*(?:OR\\s*\\()?([0-9, ]+)\\)?$"
   ), expr)
   if (length(m)) {
     source <- toupper(m[2])
-    if (is.null(datasets[[source]])) fail("MISSING_DATASET", "Dataset not supplied: ", source)
+    if (is.null(datasets[[source]])) .fail("MISSING_DATASET", "Dataset not supplied: ", source)
     n <- nrow(datasets[[source]])
-    limits <- as.numeric(split_list(m[4]))
+    limits <- as.numeric(.split_list(m[4]))
     all_or_any <- if (m[3] %in% c("<>", "!=")) all else any
-    return(verdict(all_or_any(compare(n, m[3], limits)), n, paste(m[3], toString(limits)), group = source))
+    return(.verdict(all_or_any(.compare(n, m[3], limits)), n, paste(m[3], toString(limits)), group = source))
   }
 
   # TIME_PERIOD = reference year, REF_AREA = sending country
@@ -358,23 +358,23 @@ check_ct <- function(expr, df, datasets, metadata) {
   if (length(field)) {
     expected <- metadata[[fields[[field]]]]
     if (is.null(expected)) {
-      fail("MISSING_METADATA", "metadata$", fields[[field]], " was not supplied")
+      .fail("MISSING_METADATA", "metadata$", fields[[field]], " was not supplied")
     }
     # REF_AREA ... WHERE (REF_AREA <> 'GR' AND REF_AREA <> 'XS'): the rule does not
     # apply to the countries listed
     where <- sub("^.*?\\bWHERE\\b", "", expr, perl = TRUE, ignore.case = TRUE)
     if (where != expr) {
       for (condition in strsplit(gsub("[()'\"]", "", where), "(?i)\\s+AND\\s+", perl = TRUE)[[1]]) {
-        m <- rx(paste0("^\\s*", field, "\\s*(<>|=)\\s*(\\w+)\\s*$"), condition)
-        if (!length(m)) fail("UNSUPPORTED", "Unsupported WHERE condition: ", trimws(condition))
-        if (!compare(as.numeric(as.character(expected) == m[3]), "=", as.numeric(m[2] == "="))) {
-          return(res("PASS", paste0("Rule does not apply to ", field, " ", expected),
+        m <- .rx(paste0("^\\s*", field, "\\s*(<>|=)\\s*(\\w+)\\s*$"), condition)
+        if (!length(m)) .fail("UNSUPPORTED", "Unsupported WHERE condition: ", trimws(condition))
+        if (!.compare(as.numeric(as.character(expected) == m[3]), "=", as.numeric(m[2] == "="))) {
+          return(.res("PASS", paste0("Rule does not apply to ", field, " ", expected),
                      group = field))
         }
       }
     }
     actual <- unique(as.character(df[[field]]))
-    return(verdict(all(actual == as.character(expected)), toString(actual), expected,
+    return(.verdict(all(actual == as.character(expected)), toString(actual), expected,
                    group = field))
   }
 
@@ -382,8 +382,8 @@ check_ct <- function(expr, df, datasets, metadata) {
   # each with optional WHERE conditions on columns, e.g.
   #   UNIT_MEASURE=EUR WHERE (INDICATOR=STAT_VAL AND REF_AREA IN (AT, BE, DE))
   # Every record the WHERE conditions select must satisfy the comparison.
-  parts <- split_where(expr)
-  m <- rx(paste0("^(?:LEFT\\s*\\(\\s*(\\w+)\\s*,\\s*(\\d+)\\s*\\)|(\\w+))\\s*(=|<>|!=)\\s*(\\w+)$"),
+  parts <- .split_where(expr)
+  m <- .rx(paste0("^(?:LEFT\\s*\\(\\s*(\\w+)\\s*,\\s*(\\d+)\\s*\\)|(\\w+))\\s*(=|<>|!=)\\s*(\\w+)$"),
           parts$expr)
   if (length(m)) {
     column <- if (nzchar(m[2])) m[2] else m[4]
@@ -392,11 +392,11 @@ check_ct <- function(expr, df, datasets, metadata) {
     where_columns <- sub("^\\W*(\\w+).*$", "\\1", parts$where)
     needed <- unique(c(column, where_columns, if (target %in% names(df)) target))
     if (length(absent <- setdiff(needed, names(df)))) {
-      fail("UNSUPPORTED", "Column not found in the dataset: ", toString(absent))
+      .fail("UNSUPPORTED", "Column not found in the dataset: ", toString(absent))
     }
     selected <- df
-    for (condition in parts$where) selected <- apply_condition(selected, condition)
-    if (!nrow(selected)) return(res("PASS", "No records match the WHERE condition"))
+    for (condition in parts$where) selected <- .apply_condition(selected, condition)
+    if (!nrow(selected)) return(.res("PASS", "No records match the WHERE condition"))
 
     actual <- as.character(selected[[column]])
     if (!is.na(n_char)) actual <- substr(actual, 1, n_char)
@@ -404,11 +404,11 @@ check_ct <- function(expr, df, datasets, metadata) {
     equal <- !is.na(actual) & actual == wanted
     ok <- if (op == "=") equal else !equal & !is.na(actual)
     shown <- if (all(ok)) unique(actual) else unique(actual[!ok])
-    return(verdict(all(ok), toString(utils::head(shown, 10)),
+    return(.verdict(all(ok), toString(utils::head(shown, 10)),
                    paste0(op, " ", if (target %in% names(df)) paste0("[", target, "]") else target)))
   }
 
-  fail("UNSUPPORTED", "Unsupported CT expression: ", expr)
+  .fail("UNSUPPORTED", "Unsupported CT expression: ", expr)
 }
 
 
@@ -418,8 +418,8 @@ check_ct <- function(expr, df, datasets, metadata) {
 # to: the concept column, or a tuple "(FLOW,TYPE_TRADER)" for two-column concepts)
 # and applies the WHERE conditions that filter on a column. The other conditions
 # compare observations (e.g. WHERE A5=MX) and decide per group whether the rule applies.
-prepare_rule <- function(rule, df, parts) {
-  columns <- concept_columns(rule$concept_id, names(df))
+.prepare_rule <- function(rule, df, parts) {
+  columns <- .concept_columns(rule$concept_id, names(df))
   df$.row <- seq_len(nrow(df))
   df$.concept <- if (length(columns) == 1) as.character(df[[columns]]) else {
     paste0("(", do.call(paste, c(df[columns], sep = ",")), ")")
@@ -427,7 +427,7 @@ prepare_rule <- function(rule, df, parts) {
 
   where_column <- sub("^\\W*(\\w+).*$", "\\1", parts$where)
   on_column <- where_column %in% names(df)
-  for (condition in parts$where[on_column]) df <- apply_condition(df, condition)
+  for (condition in parts$where[on_column]) df <- .apply_condition(df, condition)
 
   # Every column a WHERE condition filters on is a grouping dimension of its own (except the
   # rule's own concept column(s) and OBS_VALUE). Needed for INDICATOR IN (ENT,TRDR): otherwise
@@ -439,51 +439,51 @@ prepare_rule <- function(rule, df, parts) {
 
   list(
     df = df, columns = columns, split_by = split_by,
-    applies = lapply(parts$where[!on_column], comparison),
+    applies = lapply(parts$where[!on_column], .comparison),
     on_value = any(where_column[on_column] == "OBS_VALUE")
   )
 }
 
 # Group by every multi-dimensional variable of the breakdown
 # except the one(s) the rule is about.
-rule_dims <- function(mask, breakdown, columns, df) {
+.rule_dims <- function(mask, breakdown, columns, df) {
   intersect(setdiff(colnames(mask)[mask[breakdown, ]], columns), names(df))
 }
 
-run_rule <- function(rule, breakdown, datasets, mask, metadata) {
+.run_rule <- function(rule, breakdown, datasets, mask, metadata) {
   tryCatch({
     df <- datasets[[breakdown]]
-    if (is.null(df)) fail("MISSING_DATASET", "Dataset not supplied: ", breakdown)
+    if (is.null(df)) .fail("MISSING_DATASET", "Dataset not supplied: ", breakdown)
     if (identical(rule$error_type, "CT")) {
-      return(check_ct(rule$expression, df, datasets, metadata))
+      return(.check_ct(rule$expression, df, datasets, metadata))
     }
 
-    parts <- split_where(rule$expression)
-    check <- compile_rule(parts$expr, rule$concept_id)
-    p <- prepare_rule(rule, df, parts)
+    parts <- .split_where(rule$expression)
+    check <- .compile_rule(parts$expr, rule$concept_id)
+    p <- .prepare_rule(rule, df, parts)
 
     # A condition on the observation value (e.g. OBS_VALUE=0) may legitimately
     # select nothing: then there is nothing to check, which is not a missing observation.
     if (!nrow(p$df) && p$on_value) {
-      return(res("PASS", "No observations match the WHERE condition on OBS_VALUE"))
+      return(.res("PASS", "No observations match the WHERE condition on OBS_VALUE"))
     }
 
     dims <- if (isTRUE(attr(check, "ungrouped"))) character() else {
-      union(rule_dims(mask, breakdown, p$columns, p$df), p$split_by)
+      union(.rule_dims(mask, breakdown, p$columns, p$df), p$split_by)
     }
 
-    by_group(p$df, dims, function(g) {
+    .by_group(p$df, dims, function(g) {
       for (condition in p$applies) {
-        if (!isTRUE(condition(g)$ok)) return(res("PASS", "WHERE condition not met"))
+        if (!isTRUE(condition(g)$ok)) return(.res("PASS", "WHERE condition not met"))
       }
       check(g)
     })
   },
-  rule_status = function(e) res(e$status, conditionMessage(e)),
-  error       = function(e) res("ENGINE_ERROR", conditionMessage(e)))
+  rule_status = function(e) .res(e$status, conditionMessage(e)),
+  error       = function(e) .res("ENGINE_ERROR", conditionMessage(e)))
 }
 
-run_validation <- function(datasets, rules, mask, metadata = list()) {
+.run_validation <- function(datasets, rules, mask, metadata = list()) {
   out <- list()
 
   for (i in seq_len(nrow(rules))) {
@@ -493,7 +493,7 @@ run_validation <- function(datasets, rules, mask, metadata = list()) {
         RULE_ID = rule$rule_id, CONCEPT_ID = rule$concept_id,
         BREAKDOWN = breakdown, ERROR_TYPE = rule$error_type,
         SEVERITY = rule$severity, RULE = rule$expression,
-        run_rule(rule, breakdown, datasets, mask, metadata),
+        .run_rule(rule, breakdown, datasets, mask, metadata),
         row.names = NULL, stringsAsFactors = FALSE
       )
     }
@@ -530,7 +530,7 @@ run_validation <- function(datasets, rules, mask, metadata = list()) {
 # Flags are only ever added, so this ends; max_runs is a safety limit.
 
 # Only CONF failures may remain; anything else must be solved first.
-check_only_conf_failures <- function(results) {
+.check_only_conf_failures <- function(results) {
   bad <- results[results$STATUS != "PASS" &
                    !(results$STATUS == "FAIL" & results$ERROR_TYPE %in% "CONF"), ]
   if (nrow(bad)) {
@@ -544,9 +544,9 @@ check_only_conf_failures <- function(results) {
 }
 
 
-# Priority number of each code of one dimension, from `priority` (see build_priority()).
+# Priority number of each code of one dimension, from `priority` (see .build_priority()).
 # Stops if the dimension has no table or a code is missing from it.
-priority_of <- function(column, codes, priority) {
+.priority_of <- function(column, codes, priority) {
   codes <- as.character(codes)
   tab <- priority[[column]]
   if (is.null(tab)) stop("`priority` has no table for ", column, call. = FALSE)
@@ -565,11 +565,11 @@ priority_of <- function(column, codes, priority) {
 
 # The CONF rules as constraints: for every group a rule applies to, the rows of the
 # dataset whose flags are counted, their priority numbers, and the allowed counts.
-conf_constraints <- function(rule, breakdown, df, mask, priority) {
-  parts <- split_where(rule$expression)
-  conf <- parse_conf(parts$expr)
-  p <- prepare_rule(rule, df, parts)
-  dims <- union(rule_dims(mask, breakdown, p$columns, p$df), p$split_by)
+.conf_constraints <- function(rule, breakdown, df, mask, priority) {
+  parts <- .split_where(rule$expression)
+  conf <- .parse_conf(parts$expr)
+  p <- .prepare_rule(rule, df, parts)
+  dims <- union(.rule_dims(mask, breakdown, p$columns, p$df), p$split_by)
   usable <- function(g) {
     all(conf$categories %in% g$.concept) &&
       all(vapply(p$applies, function(a) {
@@ -578,14 +578,14 @@ conf_constraints <- function(rule, breakdown, df, mask, priority) {
   }
 
   out <- list()
-  for (g in split_groups(p$df, dims)) {
+  for (g in .split_groups(p$df, dims)) {
     if (!usable(g)) next
     hit <- g$.concept %in% conf$categories
     out[[length(out) + 1]] <- list(
       rule = rule$rule_id,
       group = if (length(dims)) paste0(dims, "=", vapply(g[dims], function(v) as.character(v[1]), ""), collapse = "; ") else "All observations",
       rows = g$.row[hit],
-      tier = Reduce(`+`, lapply(p$columns, function(cl) priority_of(cl, g[[cl]][hit], priority))),
+      tier = Reduce(`+`, lapply(p$columns, function(cl) .priority_of(cl, g[[cl]][hit], priority))),
       op = conf$op, numbers = conf$numbers
     )
   }
@@ -593,8 +593,8 @@ conf_constraints <- function(rule, breakdown, df, mask, priority) {
 }
 
 # Is a count of confidential flags allowed by the constraint?
-count_ok <- function(cn, n) {
-  r <- compare(n, cn$op, cn$numbers)
+.count_ok <- function(cn, n) {
+  r <- .compare(n, cn$op, cn$numbers)
   if (cn$op %in% c("<>", "!=")) all(r) else any(r)
 }
 
@@ -604,8 +604,8 @@ count_ok <- function(cn, n) {
 # cleanup: at the end remove the flags that the process added and that no rule needs any
 # more (a flag set for one rule can make an earlier one of the same run unnecessary).
 # Flags that were in the input are never removed, nor are "C" flags.
-fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag = "D",
-                                          order = dataset_order(), max_rounds = 20, max_runs = 500,
+.fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag = "D",
+                                          order = .dataset_order(), max_rounds = 20, max_runs = 500,
                                           overlap = NULL, cleanup = TRUE) {
   dims <- colnames(mask)
   order <- intersect(order, names(datasets))
@@ -617,7 +617,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
     for (i in seq_len(nrow(conf_rules))) {
       rule <- conf_rules[i, ]
       if (b %in% rule$applicable[[1]]) {
-        cons <- c(cons, conf_constraints(rule, b, datasets[[b]], mask, priority))
+        cons <- c(cons, .conf_constraints(rule, b, datasets[[b]], mask, priority))
       }
     }
     cons
@@ -631,7 +631,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
   linked <- lapply(names(datasets), function(b) rep(TRUE, nrow(datasets[[b]])))
   names(linked) <- names(datasets)
   if (!is.null(overlap)) {
-    table_key <- cell_key(overlap, dims)
+    table_key <- .cell_key(overlap, dims)
     linked <- lapply(stats::setNames(names(datasets), names(datasets)), function(b) {
       keys[[b]] %in% table_key[overlap[[b]] == "X"]
     })
@@ -677,7 +677,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
     if (!length(cons)) return(cons)
     conf <- is_conf(flags[[b]])
     count <- vapply(cons, function(cn) sum(conf[cn$rows]), numeric(1))
-    cons[!mapply(count_ok, cons, count)]
+    cons[!mapply(.count_ok, cons, count)]
   }
 
   # Guidelines 2 to 4 for one dataset, one EASYVAL-like run: every rule that is broken at the
@@ -687,7 +687,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
     value <- suppressWarnings(as.numeric(datasets[[b]]$OBS_VALUE))
     conf <- is_conf(fl)
     count <- vapply(cons, function(cn) sum(conf[cn$rows]), numeric(1))
-    ok <- mapply(count_ok, cons, count)
+    ok <- mapply(.count_ok, cons, count)
     added <- 0
 
     for (i in which(!ok)) {                                 # broken at the start of the round
@@ -703,7 +703,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
       # (manual 7.3.3).
       score <- t(vapply(free, function(r) {
         w <- member[[as.character(r)]]
-        after <- mapply(count_ok, cons[w], count[w] + 1)
+        after <- mapply(.count_ok, cons[w], count[w] + 1)
         c(new_problem = any(ok[w] & !after), tier = cn$tier[match(r, cn$rows)],
           fixes = sum(!ok[w] & after), value = value[r])
       }, numeric(4)))
@@ -713,7 +713,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
       w <- member[[as.character(best)]]
       conf[best] <- TRUE; fl[best] <- flag
       count[w] <- count[w] + 1
-      ok[w] <- mapply(count_ok, cons[w], count[w])
+      ok[w] <- mapply(.count_ok, cons[w], count[w])
       flags[[b]][best] <<- flag
       log_flag(b, best, "secondary", cn$rule, cn$group,
                unname(score[match(best, free), "tier"]),
@@ -752,7 +752,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
         b <- mem$b[m]; w <- members[[b]][[as.character(mem$row[m])]]
         all(vapply(w, function(j) {
           cn <- constraints[[b]][[j]]
-          count_ok(cn, sum(is_conf(flags[[b]][cn$rows])) - 1)
+          .count_ok(cn, sum(is_conf(flags[[b]][cn$rows])) - 1)
         }, logical(1)))
       }, logical(1)))
       if (!can) next
@@ -810,7 +810,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
 # Eurostat's list of records that appear in several datasets (Annex 5 of the
 # manual; "Validation Level 2"): one row per record, the 12 dimensions plus
 # B1..B11 with an X where the record is part of that dataset.
-read_overlap_table <- function(file) {
+.read_overlap_table <- function(file) {
   tab <- as.data.frame(readxl::read_excel(file, sheet = 1, col_types = "text"),
                        stringsAsFactors = FALSE)
   tab <- tab[rowSums(!is.na(tab)) > 0, ]
@@ -822,7 +822,7 @@ read_overlap_table <- function(file) {
   tab
 }
 
-cell_key <- function(d, dims) do.call(paste, c(lapply(d[dims], as.character), sep = "\r"))
+.cell_key <- function(d, dims) do.call(paste, c(lapply(d[dims], as.character), sep = "\r"))
 
 # Compare the datasets with the overlap table. For every record of the table:
 #   missing   : the record is in the table for dataset B, but B has no such row
@@ -830,12 +830,12 @@ cell_key <- function(d, dims) do.call(paste, c(lapply(d[dims], as.character), se
 # And the other way round:
 #   extra     : a row of dataset B is in the table, but not for B (table says it is not in B)
 #   unlisted  : the same cell is in two or more datasets, but not in the table at all
-check_overlaps <- function(datasets, overlap, dims = setdiff(names(overlap), paste0("B", 1:11))) {
+.check_overlaps <- function(datasets, overlap, dims = setdiff(names(overlap), paste0("B", 1:11))) {
   names_b <- paste0("B", 1:11)
-  overlap$key <- cell_key(overlap, dims)
+  overlap$key <- .cell_key(overlap, dims)
   cells <- do.call(rbind, lapply(names(datasets), function(b) {
     d <- datasets[[b]]
-    data.frame(dataset = b, key = cell_key(d, dims), row = seq_len(nrow(d)),
+    data.frame(dataset = b, key = .cell_key(d, dims), row = seq_len(nrow(d)),
                OBS_VALUE = as.character(d$OBS_VALUE),
                CONF_STATUS = toupper(trimws(as.character(d$CONF_STATUS))),
                stringsAsFactors = FALSE)
@@ -874,11 +874,11 @@ check_overlaps <- function(datasets, overlap, dims = setdiff(names(overlap), pas
 # After the secondary confidentiality step: were the flags propagated to all cells and
 # only to those? "Less": a record of the table has different flags in its datasets.
 # "More": a flag was propagated to a cell that the table does not link to the flagged one.
-check_propagation <- function(fixed, overlap, dims = setdiff(names(overlap), paste0("B", 1:11))) {
-  ov <- check_overlaps(fixed$datasets, overlap, dims)
-  overlap_key <- cell_key(overlap, dims)
+.check_propagation <- function(fixed, overlap, dims = setdiff(names(overlap), paste0("B", 1:11))) {
+  ov <- .check_overlaps(fixed$datasets, overlap, dims)
+  overlap_key <- .cell_key(overlap, dims)
   prop <- fixed$log[fixed$log$ACTION == "propagated", ]
-  keys <- mapply(function(b, r) cell_key(fixed$datasets[[b]][r, , drop = FALSE], dims),
+  keys <- mapply(function(b, r) .cell_key(fixed$datasets[[b]][r, , drop = FALSE], dims),
                  prop$BREAKDOWN, prop$ROW)
   listed <- vapply(seq_along(keys), function(i) {
     j <- match(keys[i], overlap_key)
@@ -890,8 +890,5 @@ check_propagation <- function(fixed, overlap, dims = setdiff(names(overlap), pas
 }
 
 
-#' Order in which datasets are processed in secondary confidentiality
-#'
-#' Guideline 1 of the EBS manual (7.3.3).
-#' @export
-dataset_order <- function() c("B7", "B2", "B8", "B9", "B3", "B4", "B10", "B1", "B5", "B6", "B11")
+# Order in which datasets are processed in secondary confidentiality
+.dataset_order <- function() c("B7", "B2", "B8", "B9", "B3", "B4", "B10", "B1", "B5", "B6", "B11")

@@ -11,10 +11,8 @@
                  NUMBER_PARTNERS = "NUMBER_PARTNERS", TRADE_POPULATION = "TRADE_POPULATION",
                  FLOW = "FLOW", PRODUCT = "PRODUCT")
 
-#' NACE revision valid for a reference year (2.1 from 2025, otherwise 2)
-#' @param year reference year.
-#' @export
-nace_revision_for_year <- function(year) if (year >= 2025) "2.1" else "2"
+# NACE revision valid for a reference year (2.1 from 2025, otherwise 2)
+.nace_revision_for_year <- function(year) if (year >= 2025) "2.1" else "2"
 
 #' Check (and minimally clean) the base table
 #'
@@ -25,7 +23,7 @@ nace_revision_for_year <- function(year) if (year >= 2025) "2.1" else "2"
 #' warning stating how many observations were changed**; missing values anywhere
 #' else are an error.
 #' @param base base table (data frame).
-#' @param codes output of [read_matrix_codes()].
+#' @param codes code lists of the Matrix (element `codes` of the setup).
 #' @param year reference year.
 #' @return the (possibly cleaned) base table.
 #' @export
@@ -70,12 +68,12 @@ check_base_table <- function(base, codes, year) {
   }
 
   # ACTIVITY_3D format and NACE validity
-  rev <- nace_revision_for_year(year)
+  rev <- .nace_revision_for_year(year)
   act <- unique(base$ACTIVITY_3D)
   fmt_bad <- act[act != "_U" & !grepl("^[A-Z][0-9]{3}$", act)]
   if (length(fmt_bad)) stop("ACTIVITY_3D must be section letter + 3 digits or '_U'; offending: ",
                             toString(utils::head(fmt_bad, 10)), call. = FALSE)
-  bad <- setdiff(act[act != "_U"], nace_groups(rev))
+  bad <- setdiff(act[act != "_U"], .nace_groups(rev))
   if (length(bad)) stop(sprintf(
     "ACTIVITY_3D: %d code(s) not valid in NACE Rev. %s (year %s), e.g. %s. Check the NACE revision of your register data.",
     length(bad), rev, year, toString(utils::head(bad, 10))), call. = FALSE)

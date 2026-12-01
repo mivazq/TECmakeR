@@ -8,8 +8,8 @@ test_that("rules with one asterisk are for Member States, two asterisks for EFTA
   f <- tempfile(fileext = ".xlsx")
   writexl::write_xlsx(list(Sheet1 = rules), f)
 
-  expect_equal(read_validation_rules(f, 2024, "EFTA&CC")$rule_id, c("R_01_EQ", "R_03_EQ**"))
-  expect_equal(read_validation_rules(f, 2024, "MS")$rule_id, c("R_01_EQ", "R_02_EQ*"))
-  expect_equal(read_validation_rules(f, 2025, "MS")$rule_id, c("R_01_EQ", "R_02_EQ*", "R_04_EQ"))
-  expect_error(read_validation_rules(f, 2024, "XX"), "group")
+  expect_equal(.read_validation_rules(f, 2024, "EFTA&CC")$rule_id, c("R_01_EQ", "R_03_EQ**"))
+  expect_equal(.read_validation_rules(f, 2024, "MS")$rule_id, c("R_01_EQ", "R_02_EQ*"))
+  expect_equal(.read_validation_rules(f, 2025, "MS")$rule_id, c("R_01_EQ", "R_02_EQ*", "R_04_EQ"))
+  expect_error(.read_validation_rules(f, 2024, "XX"), "group")
 })

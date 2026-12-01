@@ -9,7 +9,7 @@ check_base_table(base, codes, year)
 \arguments{
 \item{base}{base table (data frame).}
 
-\item{codes}{output of [read_matrix_codes()].}
+\item{codes}{code lists of the Matrix (element `codes` of the setup).}
 
 \item{year}{reference year.}
 }

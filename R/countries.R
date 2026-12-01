@@ -10,12 +10,8 @@
 #' @export
 reporting_countries_table <- function() reporting_countries
 
-#' Group and currency of a reporting country
-#' @param country Eurostat REF_AREA code.
-#' @param year reference year (for countries that changed to the euro).
-#' @return list with `group` ("MS" or "EFTA&CC") and `currency`.
-#' @export
-reporter_info <- function(country, year) {
+# Group and currency of a reporting country
+.reporter_info <- function(country, year) {
   r <- reporting_countries[reporting_countries$code == country, ]
   if (nrow(r) != 1)
     stop("Country '", country, "' is not in the table of reporting countries (see ",

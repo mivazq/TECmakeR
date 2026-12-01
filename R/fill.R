@@ -43,7 +43,7 @@ fill_combinations <- function(breakdowns, template_files, setup, obs_status = "A
     if (is.null(breakdowns[[id]])) stop("Breakdown ", id, " has a template but was not built.", call. = FALSE)
     for (a in c("OBS_STATUS", "CONF_STATUS")) {
       v <- if (a == "OBS_STATUS") obs_status else conf_status
-      ok <- matrix_codes(setup$codes, a, id)
+      ok <- .matrix_codes(setup$codes, a, id)
       if (!v %in% ok) stop(tolower(a), " '", v, "' is not allowed in the Matrix for ", id,
                            " (allowed: ", toString(ok), ").", call. = FALSE)
     }

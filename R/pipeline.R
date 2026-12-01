@@ -13,40 +13,40 @@
 #' @param rules_file exact path of the Eurostat validation rules workbook.
 #' @param overlap_file exact path of the Eurostat inter-dataset consistency workbook (Annex 5).
 #' @param flag secondary confidentiality flag ("D"; "C" accepted up to 2021).
-#' @param order dataset order ([dataset_order()]).
+#' @param order order in which the datasets are processed (default: the standard order of the package).
 #' @param cleanup remove, at the end, the flags that the process set and that no rule needs any
-#'   more (see [fix_secondary_confidentiality()]).
+#'   more (see [.fix_secondary_confidentiality()]).
 #' @return list with `datasets` (final), `log`, `unfixable`, `validation_initial`,
 #'   `overlap_input`, `propagation`, `validation_final`.
 #' @export
-run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, flag = "D", order = dataset_order(),
+run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, flag = "D", order = .dataset_order(),
                                     cleanup = TRUE) {
-  mask <- read_dimension_mask(setup$matrix_path)
-  rules <- read_validation_rules(rules_file, setup$year, setup$group)
+  mask <- .read_dimension_mask(setup$matrix_path)
+  rules <- .read_validation_rules(rules_file, setup$year, setup$group)
   metadata <- list(reference_year = setup$year, sending_country = setup$sending_country)
 
-  validation0 <- run_validation(datasets, rules, mask, metadata)
-  check_only_conf_failures(validation0$results)
+  validation0 <- .run_validation(datasets, rules, mask, metadata)
+  .check_only_conf_failures(validation0$results)
 
-  overlap <- read_overlap_table(overlap_file)
-  overlap_input <- check_overlaps(datasets, overlap)
+  overlap <- .read_overlap_table(overlap_file)
+  overlap_input <- .check_overlaps(datasets, overlap)
   if (overlap_input$summary[["value_differences"]] > 0) {
     print(overlap_input$value_differences)
     stop("Identical records have different OBS_VALUE in different datasets (see above): ",
          "solve them before the secondary confidentiality step.", call. = FALSE)
   }
 
-  fixed <- fix_secondary_confidentiality(datasets, rules, mask, priority = setup$priority,
+  fixed <- .fix_secondary_confidentiality(datasets, rules, mask, priority = setup$priority,
                                          flag = flag, order = order, overlap = overlap,
                                          cleanup = cleanup)
-  propagation <- check_propagation(fixed, overlap)
+  propagation <- .check_propagation(fixed, overlap)
   if (propagation$summary[["records_with_different_flags"]] > 0 || propagation$summary[["not_in_table"]] > 0) {
     print(propagation$summary)
     stop("Flags are not identical across the datasets of the overlap table, or were set ",
          "outside it (see propagation$less / propagation$more): nothing was saved.", call. = FALSE)
   }
 
-  validation1 <- run_validation(fixed$datasets, rules, mask, metadata)
+  validation1 <- .run_validation(fixed$datasets, rules, mask, metadata)
   if (any(validation1$results$STATUS != "PASS")) {
     problems <- subset(validation1$results, STATUS != "PASS")
     print(stats::aggregate(n ~ STATUS + RULE_ID + BREAKDOWN, cbind(problems, n = 1), sum), row.names = FALSE)

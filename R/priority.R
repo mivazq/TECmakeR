@@ -11,15 +11,8 @@
     `4` = "W1")  # all other countries = 1
 )
 
-#' Priority tiers of the codes of one (non-ACTIVITY) concept
-#'
-#' Generic rule: specific codes tier 1, `_T` tier 2; exceptions for FLOW,
-#' TYPE_CONTROL and COUNTERPART_AREA.
-#' @param concept concept name.
-#' @param codes character vector of codes used.
-#' @return named list: tier -> codes.
-#' @export
-priority_table <- function(concept, codes) {
+# Priority tiers of the codes of one (non-ACTIVITY) concept
+.priority_table <- function(concept, codes) {
   codes <- unique(codes)
   ov <- .priority_overrides[[concept]]
   tier <- rep(1L, length(codes))
@@ -33,15 +26,8 @@ priority_table <- function(concept, codes) {
   split(codes, factor(tier, levels = sort(unique(tier))))
 }
 
-#' Priority tiers of the ACTIVITY codes
-#'
-#' Built from the code sets of the finest (B1), middle (B2) and coarsest (B3)
-#' ACTIVITY breakdown. Codes are matched exactly, never by prefix.
-#' @param finest,middle,coarsest character vectors of ACTIVITY codes.
-#' @return named list tier "1".."6" -> codes (division/group codes without
-#'   the section letter, as in the Eurostat tables).
-#' @export
-activity_priority <- function(finest, middle, coarsest) {
+# Priority tiers of the ACTIVITY codes
+.activity_priority <- function(finest, middle, coarsest) {
   special <- c("_T", "_U")
   is_section  <- function(x) grepl("^[A-Z]$", x)
   is_division <- function(x) grepl("^[A-Z][0-9]{2}$", x)
@@ -68,22 +54,16 @@ activity_priority <- function(finest, middle, coarsest) {
        `4` = c(individual, remaining), `5` = c(sector_aggs, "_U"), `6` = "_T")
 }
 
-#' Complete priority list for a Matrix
-#'
-#' @param codes output of [read_matrix_codes()].
-#' @param concepts concepts to include (default: all dimensions in the Matrix; the
-#'   observation attributes OBS_STATUS and CONF_STATUS have no priority).
-#' @return named list concept -> tier list.
-#' @export
-build_priority <- function(codes, concepts = setdiff(names(codes), c("ACTIVITY", "OBS_STATUS", "CONF_STATUS"))) {
+# Complete priority list for a Matrix
+.build_priority <- function(codes, concepts = setdiff(names(codes), c("ACTIVITY", "OBS_STATUS", "CONF_STATUS"))) {
   out <- lapply(stats::setNames(concepts, concepts), function(cn) {
     d <- codes[[cn]]
     bcols <- grep("^B[0-9]+$", names(d), value = TRUE)
-    priority_table(cn, d$code[rowSums(d[bcols]) > 0])
+    .priority_table(cn, d$code[rowSums(d[bcols]) > 0])
   })
   if ("ACTIVITY" %in% names(codes))
-    out$ACTIVITY <- activity_priority(matrix_codes(codes, "ACTIVITY", "B1"),
-                                      matrix_codes(codes, "ACTIVITY", "B2"),
-                                      matrix_codes(codes, "ACTIVITY", "B3"))
+    out$ACTIVITY <- .activity_priority(.matrix_codes(codes, "ACTIVITY", "B1"),
+                                      .matrix_codes(codes, "ACTIVITY", "B2"),
+                                      .matrix_codes(codes, "ACTIVITY", "B3"))
   out
 }

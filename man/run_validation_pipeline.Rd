@@ -10,7 +10,7 @@ run_validation_pipeline(
   rules_file,
   overlap_file,
   flag = "D",
-  order = dataset_order(),
+  order = .dataset_order(),
   cleanup = TRUE
 )
 }
@@ -25,10 +25,10 @@ run_validation_pipeline(
 
 \item{flag}{secondary confidentiality flag ("D"; "C" accepted up to 2021).}
 
-\item{order}{dataset order ([dataset_order()]).}
+\item{order}{order in which the datasets are processed (default: the standard order of the package).}
 
 \item{cleanup}{remove, at the end, the flags that the process set and that no rule needs any
-more (see [fix_secondary_confidentiality()]).}
+more (see [.fix_secondary_confidentiality()]).}
 }
 \value{
 list with `datasets` (final), `log`, `unfixable`, `validation_initial`,
