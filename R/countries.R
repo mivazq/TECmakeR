@@ -1,6 +1,6 @@
 # Reporting countries: group (MS / EFTA&CC) and currency ------------------------
 # Source table: data-raw/reporting_countries.csv (rebuild with data-raw/build_sysdata.R).
-# Codes are the Eurostat REF_AREA codes (e.g. EL for Greece). The currency is the
+# Codes are the Eurostat REF_AREA codes (e.g. GR for Greece). The currency is the
 # national currency of the reference year (euro_from: first year in the euro).
 # Please check/adapt the table (candidate countries, currencies) for your use.
 
