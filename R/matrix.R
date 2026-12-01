@@ -97,22 +97,3 @@ read_matrix_layout <- function(path, codes = read_matrix_codes(path), reporter_g
   }))
   out
 }
-
-#' Classification (code list name and version) of every concept sheet
-#'
-#' Cell A1 of each concept sheet of the Matrix, e.g. `CL_NACE21+1.2.0` for ACTIVITY.
-#' @param path Matrix workbook.
-#' @return named character vector (names = concepts).
-#' @export
-read_matrix_classifications <- function(path) {
-  sheets <- setdiff(readxl::excel_sheets(path), .matrix_skip)
-  sheets <- c(sheets, "REF_AREA")
-  out <- vapply(sheets, function(sh) {
-    x <- readxl::read_excel(path, sheet = sh, range = "A1", col_names = FALSE,
-                            col_types = "text", .name_repair = "minimal")
-    v <- as.character(x[[1]][1])
-    v <- gsub(intToUtf8(160), "", v, fixed = TRUE)   # non-breaking spaces
-    gsub(" ", "", v, fixed = TRUE)
-  }, character(1))
-  out
-}

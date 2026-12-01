@@ -12,8 +12,7 @@ test_that("reporter info", {
 
 test_that("print of the setup shows the fixed concepts", {
   s <- structure(list(year = 2025L, sending_country = "CH", group = "EFTA&CC", currency = "CHF",
-                      nace_revision = "2.1", embargo_time = NA,
-                      classifications = c(ACTIVITY = "CL_NACE21+1.2.0", PRODUCT = "CL_CPA22_PRODUCT+1.1", COUNTERPART_AREA = "CL_GEONOM+1.0"),
+                      embargo_time = NA,
                       fixed = c(FREQ = "A", TIME_PERIOD = "2025", REF_AREA = "CH", DECIMALS = "0",
                                 UNIT_MULT = "0")), class = "tec_setup")
   out <- paste(capture.output(print(s)), collapse = "\n")

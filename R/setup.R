@@ -31,15 +31,12 @@ tec_setup <- function(matrix_path, year, sending_country, template_file, obs_sta
     stop("Template ", template_file, " does not look like a list of records (check its header).", call. = FALSE)
   codes <- read_matrix_codes(matrix_path)
   check_currencies(matrix_path)
-  nace_revision <- nace_revision_for_year(year)
-  cpa_version <- if (year >= 2025) "2.2" else "2.1"
   structure(list(
     year = as.integer(year), sending_country = sending_country,
     group = info$group, currency = info$currency, embargo_time = embargo_time, obs_status = obs_status,
     # values identical in every row of every dataset
     fixed = c(FREQ = "A", TIME_PERIOD = as.character(year), REF_AREA = sending_country,
               DECIMALS = "0", UNIT_MULT = "0"),
-    nace_revision = nace_revision, cpa_version = cpa_version,
     matrix_path = matrix_path, column_order = column_order, codes = codes,
     layout = read_matrix_layout(matrix_path, codes, info$group),
     aggregates = activity_aggregates(codes),
