@@ -24,3 +24,13 @@ test_that("the indicators of a breakdown come from the INDICATOR sheet of the Ma
   expect_equal(unique(TECmakeR:::.finish(tbl, setup, "Bx", "FLOW")$INDICATOR), "STAT_VAL")
   expect_equal(sort(unique(TECmakeR:::.finish(tbl, setup, "By", "FLOW")$INDICATOR)), c("ENT", "STAT_VAL"))
 })
+
+test_that("column order comes from the Matrix sheet; a Matrix of another DSD is rejected", {
+  skip_if_not_installed("writexl")
+  mk <- function(dsd) {
+    m <- data.frame(c("DSD", dsd, dsd, "Source: Eurostat"), c("TABLE_IDENTIFIER", "B1", "B2", NA), c("FREQ", "A", "A", NA), c("TABLE DESCRIPTION", "x", "y", NA))
+    f <- tempfile(fileext = ".xlsx"); writexl::write_xlsx(list(Matrix = m), f, col_names = FALSE); f
+  }
+  expect_equal(.read_matrix_columns(mk("ITGS_TEC")), c("DATAFLOW", "TABLE_IDENTIFIER", "FREQ"))
+  expect_error(.read_matrix_columns(mk("OTHER")), "does not look like")
+})

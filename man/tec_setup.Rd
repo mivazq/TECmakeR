@@ -8,7 +8,6 @@ tec_setup(
   matrix_path,
   year,
   sending_country,
-  template_file,
   obs_status = function(cells) "A",
   embargo_time = NA
 )
@@ -19,10 +18,6 @@ tec_setup(
 \item{year}{reference year.}
 
 \item{sending_country}{Eurostat code of the reporting country (REF_AREA).}
-
-\item{template_file}{path to one of the Eurostat templates (list of records csv). Only its
-header is read: it defines the order of the columns of all datasets (all templates have
-the same columns in the same order).}
 
 \item{obs_status}{rule for OBS_STATUS, set the same way as CONF_STATUS: a function that
 receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`,
@@ -40,7 +35,7 @@ object of class `tec_setup` (a list).
 }
 \description{
 Reads everything that depends on the year from the Matrix delivered by
-Eurostat: code lists, fixed variables per breakdown, activity aggregates,
+Eurostat: column order of the datasets, code lists, fixed variables per breakdown, activity aggregates,
 priorities. Group (member state or EFTA&CC) and currency of the reporting
 country come from [reporting_countries_table()].
 }

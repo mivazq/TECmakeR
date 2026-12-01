@@ -4,7 +4,7 @@
 #'
 #' Every row of a breakdown must exist in its template (error otherwise).
 #' The result has the template's rows and columns in exactly the template's order
-#' (column order: see `template_file` of [tec_setup()]; a template with other columns is an error).
+#' (column order: header of the Matrix sheet; a template with other columns is an error).
 #' Combinations that are in the template but not in the breakdown are added with
 #' `OBS_VALUE = 0` (always) and the given `obs_status` and `conf_status`.
 #' @param breakdowns named list `B1`... as returned by [build_breakdowns()].
@@ -49,7 +49,7 @@ fill_combinations <- function(breakdowns, template_files, setup, obs_status = "A
     }
     rdata <- breakdowns[[id]]
     if (!setequal(names(templates[[id]]), setup$column_order))
-      stop("Template of ", id, " has other columns than the template given to tec_setup().", call. = FALSE)
+      stop("Template of ", id, " has other columns than the first row of the Matrix sheet.", call. = FALSE)
     csv <- templates[[id]] |>
       dplyr::select(-dplyr::any_of(c("OBS_VALUE", "OBS_STATUS", "CONF_STATUS", "EMBARGO_TIME")))
     csv <- csv |> dplyr::mutate(

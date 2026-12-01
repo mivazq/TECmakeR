@@ -1,9 +1,10 @@
 # TECmakeR
 
-Produce, complete and validate the Eurostat ITGS_TEC datasets (B1 - B11) from an
-enterprise-level base table. Everything that changes from year to year (code lists, which
-variable is detailed in which breakdown, activity aggregates, priorities for secondary
-confidentiality) is read from the DSD Matrix that Eurostat delivers.
+Produce, complete and validate the Eurostat "International Trade in Goods - Trade by Enterprise Characteristics" (DSD: ITGS_TEC) statistic.
+
+The package helps reporting countries to generate all breakdowns (B1, B2, ..., B11) from a base table at the enterprise x flow x country x product level, to fill the required combinations, to validate the datasets against the Eurostat rules and to apply secondary confidentiality.
+
+The Eurostat requirements for each breakdown (code lists, which variables are detailed in which breakdown, activity aggregates, priorities for secondary confidentiality) are read from the Data Structure Definition (DSD) Matrix, as well as from the other files that Eurostat delivers to reporting countries through the CIRCABC platform.
 
 Requires dplyr >= 1.2.0.
 
@@ -11,8 +12,7 @@ Requires dplyr >= 1.2.0.
 
 ```r
 library(TECmakeR)
-setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_country = "CH",
-                   template_file = "path/to/one_template.csv")
+setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_country = "CH")
 
 # optional: check the base table on its own (strict contract, see below). build_breakdowns()
 # runs the same check itself and builds nothing if it fails.

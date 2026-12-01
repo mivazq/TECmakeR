@@ -1,15 +1,12 @@
 #' Set up a TEC production run
 #'
 #' Reads everything that depends on the year from the Matrix delivered by
-#' Eurostat: code lists, fixed variables per breakdown, activity aggregates,
+#' Eurostat: column order of the datasets, code lists, fixed variables per breakdown, activity aggregates,
 #' priorities. Group (member state or EFTA&CC) and currency of the reporting
 #' country come from [reporting_countries_table()].
 #' @param matrix_path path to the DSD Matrix workbook.
 #' @param year reference year.
 #' @param sending_country Eurostat code of the reporting country (REF_AREA).
-#' @param template_file path to one of the Eurostat templates (list of records csv). Only its
-#'   header is read: it defines the order of the columns of all datasets (all templates have
-#'   the same columns in the same order).
 #' @param obs_status rule for OBS_STATUS, set the same way as CONF_STATUS: a function that
 #'   receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`,
 #'   `CHF_VALUE` and `CONF_STATUS`, before the two indicators are put in long format) and
@@ -21,14 +18,12 @@
 #'   the finished datasets if you need that.
 #' @return object of class `tec_setup` (a list).
 #' @export
-tec_setup <- function(matrix_path, year, sending_country, template_file, obs_status = function(cells) "A", embargo_time = NA) {
+tec_setup <- function(matrix_path, year, sending_country, obs_status = function(cells) "A", embargo_time = NA) {
   info <- .reporter_info(sending_country, year)
   if (inherits(embargo_time, "Date")) embargo_time <- format(embargo_time, "%Y-%m-%d")
   stopifnot("`obs_status` must be a function" = is.function(obs_status))
   if (length(embargo_time) != 1) stop("`embargo_time` must be a single value.", call. = FALSE)
-  column_order <- names(data.table::fread(file = template_file, nrows = 0, colClasses = "character"))
-  if (anyDuplicated(column_order) || !"TABLE_IDENTIFIER" %in% column_order)
-    stop("Template ", template_file, " does not look like a list of records (check its header).", call. = FALSE)
+  column_order <- .read_matrix_columns(matrix_path)
   codes <- .read_matrix_codes(matrix_path)
   .check_currencies(matrix_path)
   .check_countries(matrix_path)

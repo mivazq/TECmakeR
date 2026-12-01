@@ -82,3 +82,19 @@
   }))
   out
 }
+
+# Column order of the datasets: header of the Matrix sheet without the DSD column (it names
+# the structure, it is not a data column) and without the table description. The files start
+# with DATAFLOW, which the Matrix does not list, so it is put in front. Stops if the first
+# column does not identify the ITGS_TEC DSD.
+.read_matrix_columns <- function(path) {
+  m <- as.data.frame(readxl::read_excel(path, sheet = "Matrix", col_names = FALSE,
+                                        col_types = "text", .name_repair = "minimal"))
+  hdr <- trimws(as.character(unlist(m[1, ])))
+  dsd <- unique(trimws(m[[1]][grepl("^B[0-9]+$", trimws(m[[2]]))]))   # rows of the breakdowns
+  if (!identical(hdr[1], "DSD") || !identical(dsd, "ITGS_TEC"))
+    stop("The Matrix does not look like the ITGS_TEC DSD Matrix: the first column of the sheet ",
+         "'Matrix' must be 'DSD' with the value 'ITGS_TEC'.", call. = FALSE)
+  cols <- c("DATAFLOW", hdr[-1])
+  cols[!is.na(cols) & cols != "" & cols != "TABLE DESCRIPTION"]
+}
