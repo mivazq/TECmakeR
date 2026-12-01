@@ -31,10 +31,8 @@ tec_setup <- function(matrix_path, year, sending_country, template_file, obs_sta
     stop("Template ", template_file, " does not look like a list of records (check its header).", call. = FALSE)
   codes <- read_matrix_codes(matrix_path)
   check_currencies(matrix_path)
-  classifications <- read_matrix_classifications(matrix_path)
   nace_revision <- nace_revision_for_year(year)
   cpa_version <- if (year >= 2025) "2.2" else "2.1"
-  check_classification_versions(classifications, year, nace_revision, cpa_version)
   structure(list(
     year = as.integer(year), sending_country = sending_country,
     group = info$group, currency = info$currency, embargo_time = embargo_time, obs_status = obs_status,
@@ -60,16 +58,4 @@ print.tec_setup <- function(x, ...) {
           EMBARGO_TIME = as.character(x$embargo_time))
   cat(sprintf("   %-13s= %s\n", names(fx), fx), sep = "")
   invisible(x)
-}
-
-# Warn if the Matrix does not list the nomenclatures required for the year
-# (NACE Rev. 2.1 and CPA 2.2 from 2025, NACE Rev. 2 and CPA 2.1 before)
-check_classification_versions <- function(classifications, year, nace_required, cpa_required) {
-  nace_matrix <- if (grepl("NACE21", classifications[["ACTIVITY"]])) "2.1" else "2"
-  cpa_matrix  <- if (grepl("CPA22",  classifications[["PRODUCT"]]))  "2.2" else "2.1"
-  if (nace_matrix != nace_required || cpa_matrix != cpa_required)
-    warning("Year ", year, " requires NACE Rev. ", nace_required, " and CPA ", cpa_required,
-            ", but the Matrix lists NACE Rev. ", nace_matrix, " and CPA ", cpa_matrix,
-            ". Check that the year and the Matrix belong together.", call. = FALSE)
-  invisible(TRUE)
 }

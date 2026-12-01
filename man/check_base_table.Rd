@@ -18,7 +18,7 @@ the (possibly cleaned) base table.
 }
 \description{
 Strict contract: all columns present with exactly the Eurostat names, final
-Eurostat codes only, `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
+Eurostat codes only (every coded column, `PRODUCT` included, is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
 for the NACE revision of `year`. Missing values in ACTIVITY_3D, NUMBER_EMPL,
 TYPE_CONTROL, EXPORTS_INTENSITY and NUMBER_PARTNERS become `_U` **with a
 warning stating how many observations were changed**; missing values anywhere

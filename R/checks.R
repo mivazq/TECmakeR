@@ -1,4 +1,5 @@
 # Strict check of the base table ----------------------------------------------
+
 .base_cols <- c("entid", "ACTIVITY_3D", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
                 "TYPE_TRADER", "NUMBER_PARTNERS", "TRADE_POPULATION", "is_BRM", "FLOW",
                 "country_isoalpha2", "geo_area", "eco_area", "PRODUCT", "CHF_VALUE")
@@ -8,7 +9,7 @@
 .concept_of <- c(NUMBER_EMPL = "NUMBER_EMPL", TYPE_CONTROL = "TYPE_CONTROL",
                  EXPORTS_INTENSITY = "EXPORTS_INTENSITY", TYPE_TRADER = "TYPE_TRADER",
                  NUMBER_PARTNERS = "NUMBER_PARTNERS", TRADE_POPULATION = "TRADE_POPULATION",
-                 FLOW = "FLOW")
+                 FLOW = "FLOW", PRODUCT = "PRODUCT")
 
 #' NACE revision valid for a reference year (2.1 from 2025, otherwise 2)
 #' @param year reference year.
@@ -18,7 +19,7 @@ nace_revision_for_year <- function(year) if (year >= 2025) "2.1" else "2"
 #' Check (and minimally clean) the base table
 #'
 #' Strict contract: all columns present with exactly the Eurostat names, final
-#' Eurostat codes only, `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
+#' Eurostat codes only (every coded column, `PRODUCT` included, is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
 #' for the NACE revision of `year`. Missing values in ACTIVITY_3D, NUMBER_EMPL,
 #' TYPE_CONTROL, EXPORTS_INTENSITY and NUMBER_PARTNERS become `_U` **with a
 #' warning stating how many observations were changed**; missing values anywhere

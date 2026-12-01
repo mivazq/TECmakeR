@@ -7,7 +7,8 @@
 build_breakdowns(base, setup, ids = 1:11)
 }
 \arguments{
-\item{base}{checked base table (see [check_base_table()]).}
+\item{base}{base table. It is checked first with [check_base_table()]: if it has a problem,
+an error is raised and no breakdown is built.}
 
 \item{setup}{a [tec_setup()] object.}
 

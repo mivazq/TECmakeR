@@ -14,7 +14,9 @@ library(TECmakeR)
 setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_country = "CH",
                    template_file = "path/to/one_template.csv")
 
-base  <- check_base_table(base, setup$codes, 2025)         # strict contract, see below
+# optional: check the base table on its own (strict contract, see below). build_breakdowns()
+# runs the same check itself and builds nothing if it fails.
+# base <- check_base_table(base, setup$codes, 2025)
 bd    <- build_breakdowns(base, setup)                     # B1 ... B11
 fill  <- fill_combinations(bd, c("path/to/template_B1.csv", "path/to/template_B2.csv"),   # all 11 files
                            setup)                          # fill$filled, fill$added
@@ -38,6 +40,7 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, CHF_VALUE`.
   number of distinct `entid` equal the number of traders (e.g. `PI_<postcode>`, `NRT_<postcode>`, `U_<postcode>`: one trader per postcode and population).
 * Missing values in ACTIVITY_3D, NUMBER_EMPL, TYPE_CONTROL, EXPORTS_INTENSITY, NUMBER_PARTNERS
   become `_U` with a warning stating the number of observations; elsewhere they are an error.
+* All coded columns (including PRODUCT) must use codes of the Matrix.
 * ACTIVITY_3D must be valid for the NACE revision of the year (Rev. 2 up to 2024, Rev. 2.1 from 2025).
 * Helpers to create the variables from raw data: `number_empl_from_employees()`,
   `number_partners_from_count()`, `exports_intensity_from_values()`, `type_trader_from_flows()`,

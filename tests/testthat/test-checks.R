@@ -6,7 +6,8 @@ codes <- list(
   TYPE_TRADER = data.frame(code = c("TWT", "OWT", "_U", "_T"), B1 = TRUE),
   NUMBER_PARTNERS = data.frame(code = c("P1", "_U", "_T"), B1 = TRUE),
   TRADE_POPULATION = data.frame(code = c("BR", "PI", "_T"), B1 = TRUE),
-  FLOW = data.frame(code = c("M", "X", "_T"), B1 = TRUE))
+  FLOW = data.frame(code = c("M", "X", "_T"), B1 = TRUE),
+  PRODUCT = data.frame(code = c("P", "_U", "_T"), B1 = TRUE))
 mk <- function() data.frame(entid = "1", ACTIVITY_3D = "C101", NUMBER_EMPL = "ELT10", TYPE_CONTROL = "D",
   EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", NUMBER_PARTNERS = "P1", TRADE_POPULATION = "BR",
   is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE", geo_area = "A", eco_area = "B",
@@ -29,5 +30,13 @@ test_that("NACE validity by year", {
 test_that("strict names / types / codes", {
   b <- mk(); names(b)[2] <- "ACTIVITY"; expect_error(check_base_table(b, codes, 2025), "lacks column")
   b <- mk(); b$NUMBER_EMPL <- "ZZ"; expect_error(check_base_table(b, codes, 2025), "not in the Matrix")
+  b <- mk(); b$PRODUCT <- "ZZ"; expect_error(check_base_table(b, codes, 2025), "PRODUCT: code\\(s\\) not in the Matrix")
   b <- mk(); b$CHF_VALUE <- "5"; expect_error(check_base_table(b, codes, 2025), "numeric")
+})
+
+test_that("no breakdown is built from a base table that fails the check", {
+  b <- mk(); b$PRODUCT <- "ZZ"
+  setup <- list(codes = codes, year = 2025)
+  expect_error(build_breakdowns(b, setup), "not in the Matrix")
+  expect_error(build_breakdowns(mk()[, -1], setup), "lacks column")
 })
