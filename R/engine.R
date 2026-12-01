@@ -61,27 +61,38 @@ read_dimension_mask <- function(file) {
   )
 }
 
-# Columns are found by the header in row 1, so the layout of the sheet does not matter
-# (the first version of Eurostat's file has blank columns in between, the updated one does not).
+# The header row is the row that holds "RULE_ID" (the updated file has a footnote line
+# above it), and columns are found by their header names, so the layout of the sheet does
+# not matter (the first version of Eurostat's file has blank columns in between, the
+# updated one does not). Header names are compared without blanks ("VALIDITY END" or "VALIDITYEND").
+#
+# Asterisks at the end of the RULE_ID:
+#   *   Member States only            **  EFTA&CC only
+#   *** Member States everywhere, EFTA&CC only in B3 and B4
 read_validation_rules <- function(file, year, group) {
   if (!group %in% c("EFTA&CC", "MS"))
     stop("`group` must be 'EFTA&CC' or 'MS'.", call. = FALSE)
   raw <- readxl::read_excel(file, sheet = "Sheet1", col_names = FALSE,
                             col_types = "text", .name_repair = "minimal")
-  header <- trimws(unlist(raw[1, ], use.names = FALSE))
-  raw <- raw[, !is.na(header) & header != ""]
-  names(raw) <- trimws(unlist(raw[1, ], use.names = FALSE))
-  names(raw)[grepl("^CONCEPT", names(raw))] <- "CONCEPT"
-  raw <- raw[-1, ]                                     # row 1 is the header
+  header_row <- which(apply(raw, 1, function(r) any(trimws(r) %in% "RULE_ID")))[1]
+  if (is.na(header_row)) stop("No header row (with RULE_ID) found in ", file, call. = FALSE)
+  header <- toupper(gsub("\\s+", "", unlist(raw[header_row, ], use.names = FALSE)))
+  keep <- !is.na(header) & header != ""
+  raw <- raw[-seq_len(header_row), keep]
+  names(raw) <- sub("^CONCEPT.*$", "CONCEPT", header[keep])
   chr <- function(name) trimws(as.character(raw[[name]]))
   num <- function(name) suppressWarnings(as.numeric(raw[[name]]))
   blank <- function(x) is.na(x) | x == ""
+  for (needed in c("CONCEPT", "RULE_ID", "RULE", "VALIDITYSTART", "VALIDITYEND",
+                   "ERRORSEVERITY", "ERRORTYPE", paste0("B", 1:11))) {
+    if (!needed %in% names(raw)) stop("Column not found in the rules file: ", needed, call. = FALSE)
+  }
 
   rules <- data.frame(
     concept_id = chr("CONCEPT"), rule_id = chr("RULE_ID"),
     expression = gsub("\\s+", " ", chr("RULE")),
-    year_start = num("VALIDITY START"), year_end = num("VALIDITYEND"),
-    severity = toupper(chr("ERROR SEVERITY")), error_type = toupper(chr("ERROR TYPE")),
+    year_start = num("VALIDITYSTART"), year_end = num("VALIDITYEND"),
+    severity = toupper(chr("ERRORSEVERITY")), error_type = toupper(chr("ERRORTYPE")),
     stringsAsFactors = FALSE
   )
 
@@ -90,9 +101,7 @@ read_validation_rules <- function(file, year, group) {
     paste0("B", 1:11)[!blank(trimws(applicable[i, ]))]
   })
 
-  # Rules whose ID ends in one asterisk are for Member States only (ignored for EFTA&CC);
-  # two asterisks: EFTA&CC only (ignored for Member States). Only rows whose validity
-  # period (inclusive, open-ended if missing) contains the year are kept.
+  # Only rows whose validity period (inclusive, open-ended if missing) contains the year are kept.
   stars <- nchar(gsub("[^*]", "", rules$rule_id))
   rules <- rules[
     !blank(rules$rule_id) &
@@ -101,6 +110,10 @@ read_validation_rules <- function(file, year, group) {
       (is.na(rules$year_end) | rules$year_end >= year), ,
     drop = FALSE
   ]
+  if (group == "EFTA&CC") {
+    three <- nchar(gsub("[^*]", "", rules$rule_id)) == 3
+    rules$applicable[three] <- lapply(rules$applicable[three], intersect, c("B3", "B4"))
+  }
   rules
 }
 
@@ -365,6 +378,36 @@ check_ct <- function(expr, df, datasets, metadata) {
                    group = field))
   }
 
+  # Checks on the records: UNIT_MEASURE=PN, LEFT(UNIT_MEASURE,2)=REF_AREA, CONF_STATUS <> C,
+  # each with optional WHERE conditions on columns, e.g.
+  #   UNIT_MEASURE=EUR WHERE (INDICATOR=STAT_VAL AND REF_AREA IN (AT, BE, DE))
+  # Every record the WHERE conditions select must satisfy the comparison.
+  parts <- split_where(expr)
+  m <- rx(paste0("^(?:LEFT\\s*\\(\\s*(\\w+)\\s*,\\s*(\\d+)\\s*\\)|(\\w+))\\s*(=|<>|!=)\\s*(\\w+)$"),
+          parts$expr)
+  if (length(m)) {
+    column <- if (nzchar(m[2])) m[2] else m[4]
+    n_char <- if (nzchar(m[3])) as.integer(m[3]) else NA_integer_
+    op <- m[5]; target <- m[6]
+    where_columns <- sub("^\\W*(\\w+).*$", "\\1", parts$where)
+    needed <- unique(c(column, where_columns, if (target %in% names(df)) target))
+    if (length(absent <- setdiff(needed, names(df)))) {
+      fail("UNSUPPORTED", "Column not found in the dataset: ", toString(absent))
+    }
+    selected <- df
+    for (condition in parts$where) selected <- apply_condition(selected, condition)
+    if (!nrow(selected)) return(res("PASS", "No records match the WHERE condition"))
+
+    actual <- as.character(selected[[column]])
+    if (!is.na(n_char)) actual <- substr(actual, 1, n_char)
+    wanted <- if (target %in% names(df)) as.character(selected[[target]]) else target
+    equal <- !is.na(actual) & actual == wanted
+    ok <- if (op == "=") equal else !equal & !is.na(actual)
+    shown <- if (all(ok)) unique(actual) else unique(actual[!ok])
+    return(verdict(all(ok), toString(utils::head(shown, 10)),
+                   paste0(op, " ", if (target %in% names(df)) paste0("[", target, "]") else target)))
+  }
+
   fail("UNSUPPORTED", "Unsupported CT expression: ", expr)
 }
 
@@ -386,8 +429,16 @@ prepare_rule <- function(rule, df, parts) {
   on_column <- where_column %in% names(df)
   for (condition in parts$where[on_column]) df <- apply_condition(df, condition)
 
+  # Every column a WHERE condition filters on is a grouping dimension of its own (except the
+  # rule's own concept column(s) and OBS_VALUE). Needed for INDICATOR IN (ENT,TRDR): otherwise
+  # the rows of the different values land in the same group and their observations collide
+  # (DUPLICATE_OBSERVATION). Rules are then checked once per value; a value that was not
+  # delivered (TRDR in B7) has no group. With a single value (INDICATOR=ENT) the column is
+  # constant after filtering, so the groups are the same.
+  split_by <- setdiff(unique(where_column[on_column]), c(columns, "OBS_VALUE"))
+
   list(
-    df = df, columns = columns,
+    df = df, columns = columns, split_by = split_by,
     applies = lapply(parts$where[!on_column], comparison),
     on_value = any(where_column[on_column] == "OBS_VALUE")
   )
@@ -418,7 +469,7 @@ run_rule <- function(rule, breakdown, datasets, mask, metadata) {
     }
 
     dims <- if (isTRUE(attr(check, "ungrouped"))) character() else {
-      rule_dims(mask, breakdown, p$columns, p$df)
+      union(rule_dims(mask, breakdown, p$columns, p$df), p$split_by)
     }
 
     by_group(p$df, dims, function(g) {
@@ -518,7 +569,7 @@ conf_constraints <- function(rule, breakdown, df, mask, priority) {
   parts <- split_where(rule$expression)
   conf <- parse_conf(parts$expr)
   p <- prepare_rule(rule, df, parts)
-  dims <- rule_dims(mask, breakdown, p$columns, p$df)
+  dims <- union(rule_dims(mask, breakdown, p$columns, p$df), p$split_by)
   usable <- function(g) {
     all(conf$categories %in% g$.concept) &&
       all(vapply(p$applies, function(a) {
@@ -550,9 +601,12 @@ count_ok <- function(cn, n) {
 # overlap: table of records shared by datasets (read_overlap_table). With it, a flag is
 # only propagated between the datasets that the table links; without it, between all
 # cells with identical dimensions.
+# cleanup: at the end remove the flags that the process added and that no rule needs any
+# more (a flag set for one rule can make an earlier one of the same run unnecessary).
+# Flags that were in the input are never removed, nor are "C" flags.
 fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag = "D",
                                           order = dataset_order(), max_rounds = 20, max_runs = 500,
-                                          overlap = NULL) {
+                                          overlap = NULL, cleanup = TRUE) {
   dims <- colnames(mask)
   order <- intersect(order, names(datasets))
   conf_rules <- rules[grepl("^COUNT\\s+FLAG", rules$expression, ignore.case = TRUE), ]
@@ -583,6 +637,7 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
     })
   }
   flags <- lapply(datasets, function(d) toupper(trimws(as.character(d$CONF_STATUS))))
+  flags_input <- flags
   is_conf <- function(f) f %in% c("C", "D")
   log <- list()
   # Where the process is: STEP counts every run of a dataset (1, 2, ...), PROCESSED is the
@@ -668,6 +723,48 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
     added
   }
 
+  # Cleanup: the flags are set one rule at a time, so a flag set for one rule can make an
+  # earlier flag of the same run unnecessary. Remove every flag that the process added (never
+  # a "C", never a flag that was in the input or comes from one) if all rules stay satisfied
+  # in every dataset that holds the cell. The cell with the largest value is tried first, so
+  # that the information given back is as large as possible.
+  remove_redundant <- function() {
+    cells <- data.frame(b = rep(names(flags), lengths(flags)), row = unlist(lapply(flags, seq_along)),
+                        key = unlist(keys), linked = unlist(linked), start = unlist(flags_input),
+                        flag = unlist(flags), stringsAsFactors = FALSE)
+    cells$family <- ifelse(cells$linked, cells$key, paste(cells$b, cells$key, sep = "\n"))
+    cells$value <- unlist(lapply(names(flags), function(b) {
+      v <- suppressWarnings(as.numeric(datasets[[b]]$OBS_VALUE)); ifelse(is.na(v), 0, v)
+    }))
+    f <- factor(cells$family)
+    ours <- tapply(cells$flag == flag, f, any) & !tapply(is_conf(cells$start), f, any) &
+      !tapply(cells$flag == "C", f, any)
+    cand <- cells[cells$family %in% levels(f)[ours] & cells$flag == flag, ]
+    if (!nrow(cand)) return(0L)
+    top <- tapply(cand$value, cand$family, max)
+    fam <- names(top)[order(-top, names(top))]                        # largest value first; ties by key
+    removed <- 0L
+    # One pass is enough: a removal only lowers counts, so a removal that was not possible
+    # stays impossible.
+    for (fm in fam) {
+      mem <- cand[cand$family == fm, ]
+      can <- all(vapply(seq_len(nrow(mem)), function(m) {
+        b <- mem$b[m]; w <- members[[b]][[as.character(mem$row[m])]]
+        all(vapply(w, function(j) {
+          cn <- constraints[[b]][[j]]
+          count_ok(cn, sum(is_conf(flags[[b]][cn$rows])) - 1)
+        }, logical(1)))
+      }, logical(1)))
+      if (!can) next
+      for (m in seq_len(nrow(mem))) {
+        log_flag(mem$b[m], mem$row[m], "removed")                    # the log shows the flag that was removed
+        flags[[mem$b[m]]][mem$row[m]] <<- flags_input[[mem$b[m]]][mem$row[m]]
+      }
+      removed <- removed + 1L
+    }
+    removed
+  }
+
   ran <- stats::setNames(integer(length(order)), order)             # runs of each dataset so far
   stalled <- stats::setNames(rep(FALSE, length(order)), order)      # broken, but no free cell left
   propagate()                                               # flags that are already there
@@ -688,6 +785,10 @@ fix_secondary_confidentiality <- function(datasets, rules, mask, priority, flag 
     stalled[[b]] <- length(broken_rules(b)) > 0             # what is left cannot be flagged
     new <- propagate()                                      # Guideline 5, once b is settled
     stalled[names(new)[new > 0]] <- FALSE                   # its flags changed: look again
+  }
+  if (cleanup) {
+    at <- list(STEP = at$STEP + 1L, PROCESSED = "cleanup", ROUND = 1L)
+    remove_redundant()
   }
   unfixable <- lapply(stats::setNames(order, order), broken_rules)
 

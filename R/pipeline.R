@@ -14,10 +14,13 @@
 #' @param overlap_file exact path of the Eurostat inter-dataset consistency workbook (Annex 5).
 #' @param flag secondary confidentiality flag ("D"; "C" accepted up to 2021).
 #' @param order dataset order ([dataset_order()]).
+#' @param cleanup remove, at the end, the flags that the process set and that no rule needs any
+#'   more (see [fix_secondary_confidentiality()]).
 #' @return list with `datasets` (final), `log`, `unfixable`, `validation_initial`,
 #'   `overlap_input`, `propagation`, `validation_final`.
 #' @export
-run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, flag = "D", order = dataset_order()) {
+run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, flag = "D", order = dataset_order(),
+                                    cleanup = TRUE) {
   mask <- read_dimension_mask(setup$matrix_path)
   rules <- read_validation_rules(rules_file, setup$year, setup$group)
   metadata <- list(reference_year = setup$year, sending_country = setup$sending_country)
@@ -34,7 +37,8 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
   }
 
   fixed <- fix_secondary_confidentiality(datasets, rules, mask, priority = setup$priority,
-                                         flag = flag, order = order, overlap = overlap)
+                                         flag = flag, order = order, overlap = overlap,
+                                         cleanup = cleanup)
   propagation <- check_propagation(fixed, overlap)
   if (propagation$summary[["records_with_different_flags"]] > 0 || propagation$summary[["not_in_table"]] > 0) {
     print(propagation$summary)
