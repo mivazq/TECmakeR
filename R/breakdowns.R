@@ -7,25 +7,53 @@
   cells <- tbl |>
     dplyr::group_by(dplyr::across(dplyr::all_of(vars))) |>
     dplyr::summarise(ENT_VALUE = dplyr::n_distinct(.data$entid),
-                     CHF_VALUE = sum(.data$CHF_VALUE), .groups = "drop") |>
-    dplyr::mutate(CONF_STATUS = dplyr::if_else(.data$ENT_VALUE < 4, "C", "F")) |> .chr_codes()
-  # OBS_STATUS: set by the rule given to tec_setup(), like CONF_STATUS
-  st <- setup$obs_status(cells)
-  if (!is.character(st) || anyNA(st) || !(length(st) %in% c(1, nrow(cells))))
-    stop("`obs_status` must return one non-missing character value per cell (or a single value).", call. = FALSE)
-  cells$OBS_STATUS <- st
-  # EMBARGO_TIME: set by the rule given to tec_setup(), like OBS_STATUS
-  cells$EMBARGO_TIME <- .embargo_values(if (is.function(setup$embargo_time)) setup$embargo_time else function(cells) NA_character_, cells)
+                     CHF_VALUE = sum(.data$CHF_VALUE), .groups = "drop") |> .chr_codes()
+  # CONF_STATUS, OBS_STATUS and EMBARGO_TIME: independent rules given to build_breakdowns()
+  r <- setup$rules
+  conf <- .rule_values(r$conf_status, cells, "conf_status")
+  obs <- .rule_values(r$obs_status, cells, "obs_status")
+  embargo <- .embargo_values(r$embargo_time, cells)
+  cells$CONF_STATUS <- conf; cells$OBS_STATUS <- obs; cells$EMBARGO_TIME <- embargo
   cells
 }
 
-# Apply the embargo rule: one text value (or NA) per row
+# Apply a status rule: one non-missing text value per row
+.rule_values <- function(rule, cells, name) {
+  v <- rule(cells)
+  if (!is.character(v) || anyNA(v) || !(length(v) %in% c(1, nrow(cells))))
+    stop("`", name, "` must return one non-missing character value per cell (or a single value).", call. = FALSE)
+  rep_len(v, nrow(cells))
+}
+
+# EMBARGO_TIME must follow the format given by the Matrix (e.g. YYYY-MM-DDTHH:MM:SS)
+.check_embargo <- function(tbl, setup, id) {
+  fmt <- setup$embargo_format
+  if (is.null(fmt) || !"EMBARGO_TIME" %in% names(tbl)) return(invisible(TRUE))
+  pat <- gsub("YYYY", "[0-9]{4}", fmt, fixed = TRUE)
+  for (t in c("MM", "DD", "HH", "SS")) pat <- gsub(t, "[0-9]{2}", pat, fixed = TRUE)
+  x <- tbl$EMBARGO_TIME
+  bad <- !is.na(x) & !grepl(paste0("^", pat, "$"), x)
+  if (any(bad)) stop(id, ": EMBARGO_TIME does not follow the format of the Matrix (", fmt, "): ",
+                     toString(utils::head(unique(x[bad]), 3)), call. = FALSE)
+  invisible(TRUE)
+}
+
+# Apply the embargo rule: one time stamp "YYYY-MM-DDTHH:MM:SS" (the format of the Matrix) or NA per
+# row. A Date becomes midnight of that day, a POSIXct is formatted, a text must be a valid time
+# stamp or a date "YYYY-MM-DD" (midnight); anything else is an error.
 .embargo_values <- function(rule, cells) {
   v <- rule(cells)
-  if (inherits(v, "Date")) v <- format(v, "%Y-%m-%d")
-  if (is.logical(v) && all(is.na(v))) v <- as.character(v)
+  if (inherits(v, "Date")) v <- format(v, "%Y-%m-%dT00:00:00")
+  else if (inherits(v, "POSIXct")) v <- format(v, "%Y-%m-%dT%H:%M:%S")
+  else if (is.logical(v) && all(is.na(v))) v <- as.character(v)
   if (!is.character(v) || !(length(v) %in% c(1, nrow(cells))))
-    stop("`embargo_time` must return one text value (or NA) per cell, or a single value.", call. = FALSE)
+    stop("`embargo_time` must return one date, time stamp or NA per cell, or a single value.", call. = FALSE)
+  shown <- v
+  date_only <- !is.na(v) & grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", v)
+  v[date_only] <- paste0(v[date_only], "T00:00:00")
+  bad <- !is.na(v) & is.na(as.POSIXct(v, format = "%Y-%m-%dT%H:%M:%S", tz = "UTC"))
+  if (any(bad)) stop("`embargo_time` must be a time stamp YYYY-MM-DDTHH:MM:SS, a date or NA; invalid: ",
+                     toString(utils::head(unique(shown[bad]), 3)), call. = FALSE)
   rep_len(v, nrow(cells))
 }
 
@@ -93,6 +121,7 @@
     bad <- setdiff(unique(as.character(tbl[[cn]])), ok)
     if (length(bad)) stop(id, ": ", cn, " code(s) not allowed in the Matrix: ", toString(bad), call. = FALSE)
   }
+  .check_embargo(tbl, setup, id)
   invisible(TRUE)
 }
 
@@ -224,14 +253,32 @@
 
 #' Build breakdowns B1 - B11
 #'
+#' The attributes of the observations are set per cell by three rules, which are national
+#' choices and independent of each other: `conf_status`, `obs_status` and `embargo_time`. Each is
+#' a function that receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`
+#' and `CHF_VALUE`, before the indicators are put in long format) and returns one value per row
+#' (or a single value). The indicators of a cell with identical
+#' dimensions (ENT, STAT_VAL, TRDR) are a pair: they always get the same attributes. Different
+#' attributes for the indicators of one cell are not possible.
 #' @param base base table. It is checked first with [check_base_table()]: if it has a problem,
 #'   an error is raised and no breakdown is built.
 #' @param setup a [tec_setup()] object.
 #' @param ids breakdowns to build (default all).
+#' @param conf_status rule for CONF_STATUS (`"C"` primary confidential, `"F"` free). Default:
+#'   `"F"` for all cells, i.e. no primary confidentiality.
+#' @param obs_status rule for OBS_STATUS. Default: `"A"` (normal value) for all cells.
+#' @param embargo_time rule for EMBARGO_TIME: a time stamp as text `"YYYY-MM-DDTHH:MM:SS"` (the
+#'   format of the Matrix), a `POSIXct`, a `Date` or a date as text `"YYYY-MM-DD"` (both become
+#'   midnight of that day), or `NA` for no embargo. Anything else is an error. Default: `NA`.
+#'   Values that are not allowed in the Matrix (status codes, time stamp format) are an error.
 #' @return named list of data frames `B1` ... `B11`.
 #' @export
-build_breakdowns <- function(base, setup, ids = 1:11) {
+build_breakdowns <- function(base, setup, ids = 1:11, conf_status = function(cells) "F",
+                             obs_status = function(cells) "A", embargo_time = function(cells) NA_character_) {
+  rules <- list(conf_status = conf_status, obs_status = obs_status, embargo_time = embargo_time)
+  for (r in names(rules)) if (!is.function(rules[[r]])) stop("`", r, "` must be a function.", call. = FALSE)
   base <- check_base_table(base, setup$codes, setup$year)
+  setup$rules <- rules
   # inside the package the coded columns are factors with the order of the Matrix
   for (cn in intersect(names(.concept_of), names(base)))
     base[[cn]] <- .code_factor(base[[cn]], .concept_of[[cn]], setup)

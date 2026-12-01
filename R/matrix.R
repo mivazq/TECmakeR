@@ -52,6 +52,17 @@
   invisible(out)
 }
 
+# Format of EMBARGO_TIME given by the Matrix (one value for all breakdowns)
+.read_embargo_format <- function(path) {
+  m <- as.data.frame(readxl::read_excel(path, sheet = "Matrix", col_names = FALSE,
+                                        col_types = "text", .name_repair = "minimal"))
+  col <- which(trimws(as.character(unlist(m[1, ]))) == "EMBARGO_TIME")
+  fmt <- unique(trimws(m[[col]][grepl("^B[0-9]+$", trimws(m[[2]]))]))
+  if (length(fmt) != 1 || is.na(fmt))
+    stop("The Matrix must give one format for EMBARGO_TIME in the rows of the breakdowns.", call. = FALSE)
+  fmt
+}
+
 # Codes of one concept used in one breakdown
 .matrix_codes <- function(codes, concept, breakdown) {
   d <- codes[[concept]]

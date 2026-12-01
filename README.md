@@ -17,7 +17,10 @@ setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_coun
 # optional: check the base table on its own (strict contract, see below). build_breakdowns()
 # runs the same check itself and builds nothing if it fails.
 # base <- check_base_table(base, setup$codes, 2025)
-bd    <- build_breakdowns(base, setup)                     # B1 ... B11
+bd    <- build_breakdowns(base, setup,                     # B1 ... B11
+                          conf_status  = function(cells) ifelse(cells$ENT_VALUE < 4, "C", "F"),  # your own rule
+                          obs_status   = function(cells) "A",
+                          embargo_time = function(cells) NA)
 fill  <- fill_combinations(bd, setup)                      # fill$filled, fill$added
 res   <- run_validation_pipeline(fill$filled, setup,
                                  rules_file   = "path/to/Validation_rules.xlsx",
@@ -26,6 +29,14 @@ save_results(res, "results/3_after_validations")
 ```
 
 The output files follow the Eurostat rules for file transmission (SDMX-CSV, SDMX v1 compliant): header row starting with `DATAFLOW`, columns in the order of the DSD, semicolon as field separator, CRLF as record separator, UTF-8, no quotes.
+
+## Observation attributes (CONF_STATUS, OBS_STATUS, EMBARGO_TIME)
+
+The three attributes are set per cell by independent rules given to `build_breakdowns()`: `conf_status`, `obs_status` and `embargo_time`. Each rule is a function that receives the table of cells (the dimensions of the breakdown plus `ENT_VALUE` and `CHF_VALUE`) and returns one value per row. The rules are national choices, so the package has no rule of its own: by default every cell is free (`F`), has status `A` and no embargo. `embargo_time` may return a time stamp `"YYYY-MM-DDTHH:MM:SS"`, a `Date` or a `POSIXct`; the datasets always carry the Matrix format. All values are checked against the Matrix.
+
+The rules act on cells, not on single observations: the indicators of a cell (ENT, STAT_VAL, and TRDR in B11) with identical dimensions form a pair and always get the same attributes. Different `OBS_STATUS`, `CONF_STATUS` or `EMBARGO_TIME` for the indicators of one cell are not possible. Combinations added by `fill_combinations()` always get `CONF_STATUS = "F"` and `OBS_VALUE = 0`; their `obs_status` and `embargo_time` are arguments of that function.
+
+If no cell in any dataset has `CONF_STATUS = "C"`, `run_validation_pipeline()` warns that no secondary confidentiality was applied.
 
 All Eurostat files are passed with their exact path; nothing is searched automatically.
 
@@ -61,7 +72,7 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, CHF_VALUE`.
 
 R code (`R/`):
 * `TECmakeR-package.R`: package header.
-* `setup.R`: `tec_setup()` (year, country, files and settings) and its print method.
+* `setup.R`: `tec_setup()` (year, country and the Matrix) and its print method.
 * `countries.R`: reporter info (group MS or EFTA&CC, currency) and the table of reporting countries.
 * `matrix.R`: reads the Eurostat Matrix workbook (allowed codes, layout) and checks its countries and currencies against the internal tables.
 * `variables.R`: derived variables (class bands, type trader, trade population BR/PI/NCL, `is_BRM`).

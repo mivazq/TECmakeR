@@ -21,6 +21,7 @@
 #' @export
 run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, flag = "D", order = .dataset_order(),
                                     cleanup = TRUE) {
+  .warn_no_primary(datasets)
   mask <- .read_dimension_mask(setup$matrix_path)
   rules <- .read_validation_rules(rules_file, setup$year, setup$group)
   metadata <- list(reference_year = setup$year, sending_country = setup$sending_country)
@@ -55,6 +56,13 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
   list(datasets = fixed$datasets, log = fixed$log, unfixable = fixed$unfixable,
        validation_initial = validation0, overlap_input = overlap_input,
        propagation = propagation, validation_final = validation1)
+}
+
+# Without any primary confidential cell ("C") the secondary step has nothing to protect
+.warn_no_primary <- function(datasets) {
+  if (!any(vapply(datasets, function(d) any(d$CONF_STATUS == "C", na.rm = TRUE), logical(1))))
+    warning("No confidential flag ('C') was found in any breakdown, thus no secondary confidentiality was applied.",
+            call. = FALSE)
 }
 
 # Numbers as text, each on its own (no common number of decimals), never in scientific notation

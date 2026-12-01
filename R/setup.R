@@ -7,23 +7,10 @@
 #' @param matrix_path path to the DSD Matrix workbook.
 #' @param year reference year.
 #' @param sending_country Eurostat code of the reporting country (REF_AREA).
-#' @param obs_status rule for OBS_STATUS, set the same way as CONF_STATUS: a function that
-#'   receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`,
-#'   `CHF_VALUE` and `CONF_STATUS`, before the two indicators are put in long format) and
-#'   returns one status per row (or a single value). Default: `"A"` (normal value) for all
-#'   cells. Combinations added by [fill_combinations()] always get `"A"`.
-#' @param embargo_time rule for EMBARGO_TIME, set the same way as `obs_status`: a function that
-#'   receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`,
-#'   `CHF_VALUE` and `CONF_STATUS`, before the two indicators are put in long format) and
-#'   returns one value per row (or a single value): a date as text `"YYYY-MM-DD"` (a `Date` is
-#'   also accepted) or `NA` for no embargo. Default: `NA` for all cells. The rule is also
-#'   applied to the combinations added by [fill_combinations()] (as cells with zero values).
 #' @return object of class `tec_setup` (a list).
 #' @export
-tec_setup <- function(matrix_path, year, sending_country, obs_status = function(cells) "A", embargo_time = function(cells) NA_character_) {
+tec_setup <- function(matrix_path, year, sending_country) {
   info <- .reporter_info(sending_country, year)
-  stopifnot("`obs_status` must be a function" = is.function(obs_status))
-  stopifnot("`embargo_time` must be a function" = is.function(embargo_time))
   column_order <- .read_matrix_columns(matrix_path)
   dimensions <- .read_matrix_dimensions(matrix_path)
   if (!all(dimensions %in% column_order))
@@ -33,7 +20,7 @@ tec_setup <- function(matrix_path, year, sending_country, obs_status = function(
   .check_countries(matrix_path)
   structure(list(
     year = as.integer(year), sending_country = sending_country,
-    group = info$group, currency = info$currency, embargo_time = embargo_time, obs_status = obs_status,
+    group = info$group, currency = info$currency, embargo_format = .read_embargo_format(matrix_path),
     # values identical in every row of every dataset
     fixed = c(FREQ = "A", TIME_PERIOD = as.character(year), REF_AREA = sending_country,
               DECIMALS = "0", UNIT_MULT = "0"),
@@ -51,8 +38,7 @@ print.tec_setup <- function(x, ...) {
   cat("TEC ", x$year, " setup for ", name, " (Reporting as ", role, ")\n", sep = "")
   cat("Fixed concepts:\n")
   fx <- c(x$fixed[c("FREQ", "TIME_PERIOD", "REF_AREA", "DECIMALS", "UNIT_MULT")],
-          UNIT_MEASURE = paste0(x$currency, " if INDICATOR = STAT_VAL, else PN"),
-          EMBARGO_TIME = "set by the `embargo_time` rule")
+          UNIT_MEASURE = paste0(x$currency, " if INDICATOR = STAT_VAL, else PN"))
   cat(sprintf("   %-13s= %s\n", names(fx), fx), sep = "")
   invisible(x)
 }

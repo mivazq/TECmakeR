@@ -2,8 +2,10 @@ test_that("lists of the Matrix are compared with the internal ones: one warning,
   skip_if_not_installed("writexl")
   sheet <- function(codes) data.frame(c("CL", codes), NA_character_, c("B1", rep("x", length(codes))))
   f <- tempfile(fileext = ".xlsx")
-  writexl::write_xlsx(list(UNIT_MEASURE = sheet(c("PN", "EUR", "AAA", "BBB")), REF_AREA = sheet(c("AA", "BB"))),
-                      f, col_names = FALSE)
+  mx <- function(fmt) data.frame(c("DSD", "ITGS_TEC", "Source"), c("TABLE_IDENTIFIER", "B1", NA), c("EMBARGO_TIME", fmt, NA))
+  writexl::write_xlsx(list(UNIT_MEASURE = sheet(c("PN", "EUR", "AAA", "BBB")), REF_AREA = sheet(c("AA", "BB")),
+                           Matrix = mx("YYYY-MM-DDTHH:MM:SS")), f, col_names = FALSE)
+  expect_equal(.read_embargo_format(f), "YYYY-MM-DDTHH:MM:SS")
   expect_silent(.check_currencies(f, c("EUR", "AAA", "BBB")))           # PN is ignored
   expect_silent(.check_countries(f, c("AA", "BB")))
   expect_warning(res <- .check_currencies(f, c("EUR", "AAA", "CCC")), "discrepancy.*currencies.*inform the maintainer")
@@ -17,7 +19,8 @@ test_that("the indicators of a breakdown come from the INDICATOR sheet of the Ma
     codes = list(INDICATOR = data.frame(code = c("ENT", "STAT_VAL"), Bx = c(FALSE, TRUE), By = TRUE),
                  FLOW = data.frame(code = c("M", "X"), Bx = TRUE, By = TRUE)),
     layout = data.frame(breakdown = c("Bx", "By"), concept = "COUNTERPART_AREA", fixed = "W1"),
-    fixed = c(FREQ = "A"), embargo_time = function(cells) NA_character_, currency = "CCY", obs_status = function(cells) "A",
+    fixed = c(FREQ = "A"), currency = "CCY",
+    rules = list(conf_status = function(cells) "F", obs_status = function(cells) "A", embargo_time = function(cells) NA_character_),
     column_order = c("TABLE_IDENTIFIER", "FREQ", "COUNTERPART_AREA", "FLOW", "INDICATOR", "OBS_VALUE", "UNIT_MEASURE",
                      "OBS_STATUS", "CONF_STATUS", "EMBARGO_TIME"))
   tbl <- data.frame(FLOW = c("M", "X"), entid = 1:2, CHF_VALUE = c(10, 20))

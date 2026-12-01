@@ -1,7 +1,7 @@
 # Minimal setup: dimensions in DSD order, code sheets whose order is not alphabetical
 .fake_setup <- function(id = "B1", year = 2025) {
   cs <- function(code) data.frame(code = code, setNames(list(TRUE), id))
-  list(year = year, sending_country = "CH", currency = "CHF", embargo_time = function(cells) NA_character_,
+  list(year = year, sending_country = "CH", currency = "CHF", embargo_format = "YYYY-MM-DDTHH:MM:SS",
        dimensions = c("TABLE_IDENTIFIER", "REF_AREA", "FLOW", "INDICATOR", "TIME_PERIOD"),
        fixed = c(REF_AREA = "CH", TIME_PERIOD = as.character(year), DECIMALS = "0", UNIT_MULT = "0"),
        column_order = c("DATAFLOW", "TABLE_IDENTIFIER", "REF_AREA", "FLOW", "INDICATOR", "TIME_PERIOD",
@@ -32,15 +32,17 @@ test_that("rows come from the Matrix in DSD dimension order; missing ones are ad
   expect_error(fill_combinations(list(B1 = rbind(b, transform(b[1, ], FLOW = "Z"))), s), "not in the Matrix")
 })
 
-test_that("status of added combinations can be set (OBS_VALUE is always 0); invalid values are errors", {
+test_that("added combinations get OBS_VALUE 0, CONF_STATUS F, the given obs_status and embargo_time; invalid values are errors", {
   s <- .fake_setup(); b <- .fake_cells("B1", FLOW = "X", INDICATOR = "STAT_VAL")
-  r <- fill_combinations(list(B1 = b), s, obs_status = "E", conf_status = "C")
-  f <- r$filled$B1
-  expect_equal(f$OBS_VALUE[f$FLOW == "M"], c(0, 0, 0)); expect_equal(unique(f$OBS_STATUS[f$FLOW == "M"]), "E")
-  expect_equal(unique(f$CONF_STATUS[f$FLOW == "M"]), "C")
+  f <- fill_combinations(list(B1 = b), s, obs_status = "E", embargo_time = as.Date("2027-01-31"))$filled$B1
+  added <- f[f$FLOW != "X" | f$INDICATOR != "STAT_VAL", ]
+  expect_equal(unique(added$OBS_VALUE), 0); expect_equal(unique(added$OBS_STATUS), "E")
+  expect_equal(unique(added$CONF_STATUS), "F"); expect_equal(unique(added$EMBARGO_TIME), "2027-01-31T00:00:00")
+  expect_true(is.na(f$EMBARGO_TIME[f$FLOW == "X" & f$INDICATOR == "STAT_VAL"]))
   expect_error(fill_combinations(list(B1 = b), s, obs_status = NA), "obs_status")
   expect_error(fill_combinations(list(B1 = b), s, obs_status = "Z"), "not allowed in the Matrix")
-  expect_error(fill_combinations(list(B1 = b), s, conf_status = "Q"), "not allowed in the Matrix")
+  expect_error(fill_combinations(list(B1 = b), s, embargo_time = "31.01.2027"), "time stamp")
+  expect_error(fill_combinations(list(B1 = b), s, embargo_time = c("2027-01-31", "2027-02-01")), "single value")
 })
 
 test_that("B11: TRDR for PI is optional: rows present are kept, none is added or removed", {
@@ -56,27 +58,21 @@ test_that("B11: TRDR for PI is optional: rows present are kept, none is added or
   expect_equal(r$filled$B11$FLOW[r$filled$B11$TRADE_POPULATION == "PI" & r$filled$B11$INDICATOR == "TRDR"], "X")
 })
 
-test_that("obs_status rule is applied per cell like CONF_STATUS", {
-  cells <- data.frame(ENT_VALUE = c(2, 10), CHF_VALUE = c(5, 6), CONF_STATUS = c("C", "F"))
-  setup <- list(obs_status = function(cells) ifelse(cells$ENT_VALUE < 4, "E", "A"))
-  tbl <- data.frame(entid = c(1, 2, rep(3:12, 1)), FLOW = c("X", "X", rep("M", 10)), CHF_VALUE = 1)
-  out <- TECmakeR:::.summarise_values(tbl, "FLOW", setup)
-  expect_equal(out$OBS_STATUS[out$FLOW == "X"], "E")
-  expect_equal(out$OBS_STATUS[out$FLOW == "M"], "A")
-  bad <- list(obs_status = function(cells) NA_character_)
-  expect_error(TECmakeR:::.summarise_values(tbl, "FLOW", bad), "obs_status")
-})
-
-test_that("embargo_time is a rule on the cells, like obs_status; it also applies to added combinations", {
-  s <- .fake_setup(); s$embargo_time <- function(cells) ifelse(cells$CONF_STATUS == "C", "2027-01-31", NA)
+test_that("conf_status, obs_status and embargo_time are rules on the cells; their values are checked", {
+  rules <- list(conf_status = function(cells) ifelse(cells$ENT_VALUE < 3, "C", "F"),
+                obs_status = function(cells) ifelse(cells$ENT_VALUE < 3, "E", "A"),
+                embargo_time = function(cells) ifelse(cells$ENT_VALUE < 3, as.character(as.Date("2027-01-31")), NA))
   tbl <- data.frame(entid = c(1, 2, 3:12), FLOW = c("X", "X", rep("M", 10)), CHF_VALUE = 1)
-  s$obs_status <- function(cells) "A"
-  out <- .summarise_values(tbl, "FLOW", s)
-  expect_equal(out$EMBARGO_TIME[out$FLOW == "X"], "2027-01-31"); expect_true(is.na(out$EMBARGO_TIME[out$FLOW == "M"]))
-  b <- .fake_cells("B1", FLOW = "X", INDICATOR = "STAT_VAL", EMBARGO_TIME = NA_character_)
-  f <- fill_combinations(list(B1 = b), s, conf_status = "C")$filled$B1
-  expect_true(is.na(f$EMBARGO_TIME[f$FLOW == "X" & f$INDICATOR == "STAT_VAL"]))
-  expect_equal(unique(f$EMBARGO_TIME[f$FLOW == "M"]), "2027-01-31")
-  s$embargo_time <- function(cells) c("a", "b", "c")
-  expect_error(.summarise_values(tbl, "FLOW", s), "embargo_time")
+  out <- .summarise_values(tbl, "FLOW", list(rules = rules, embargo_format = "YYYY-MM-DDTHH:MM:SS"))
+  expect_equal(out$CONF_STATUS[out$FLOW == "X"], "C"); expect_equal(out$OBS_STATUS[out$FLOW == "X"], "E")
+  expect_equal(out$EMBARGO_TIME[out$FLOW == "X"], "2027-01-31T00:00:00")
+  expect_equal(out$CONF_STATUS[out$FLOW == "M"], "F"); expect_true(is.na(out$EMBARGO_TIME[out$FLOW == "M"]))
+  bad <- function(name, f) .summarise_values(tbl, "FLOW", list(rules = replace(rules, name, list(f))))
+  expect_error(bad("conf_status", function(cells) NA_character_), "conf_status")
+  expect_error(bad("obs_status", function(cells) 1), "obs_status")
+  expect_error(bad("embargo_time", function(cells) "31.01.2027"), "time stamp")
+  # a time stamp in another format than the Matrix's is an error when the datasets are checked
+  expect_error(.check_embargo(data.frame(EMBARGO_TIME = "2027-01-31"), list(embargo_format = "YYYY-MM-DDTHH:MM:SS"), "B1"),
+               "format of the Matrix")
+  expect_error(build_breakdowns(data.frame(), list(codes = NULL, year = 2025), conf_status = "F"), "must be a function")
 })

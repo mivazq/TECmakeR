@@ -4,7 +4,14 @@
 \alias{build_breakdowns}
 \title{Build breakdowns B1 - B11}
 \usage{
-build_breakdowns(base, setup, ids = 1:11)
+build_breakdowns(
+  base,
+  setup,
+  ids = 1:11,
+  conf_status = function(cells) "F",
+  obs_status = function(cells) "A",
+  embargo_time = function(cells) NA_character_
+)
 }
 \arguments{
 \item{base}{base table. It is checked first with [check_base_table()]: if it has a problem,
@@ -13,10 +20,26 @@ an error is raised and no breakdown is built.}
 \item{setup}{a [tec_setup()] object.}
 
 \item{ids}{breakdowns to build (default all).}
+
+\item{conf_status}{rule for CONF_STATUS (`"C"` primary confidential, `"F"` free). Default:
+`"F"` for all cells, i.e. no primary confidentiality.}
+
+\item{obs_status}{rule for OBS_STATUS. Default: `"A"` (normal value) for all cells.}
+
+\item{embargo_time}{rule for EMBARGO_TIME: a time stamp as text `"YYYY-MM-DDTHH:MM:SS"` (the
+format of the Matrix), a `POSIXct`, a `Date` or a date as text `"YYYY-MM-DD"` (both become
+midnight of that day), or `NA` for no embargo. Anything else is an error. Default: `NA`.
+Values that are not allowed in the Matrix (status codes, time stamp format) are an error.}
 }
 \value{
 named list of data frames `B1` ... `B11`.
 }
 \description{
-Build breakdowns B1 - B11
+The attributes of the observations are set per cell by three rules, which are national
+choices and independent of each other: `conf_status`, `obs_status` and `embargo_time`. Each is
+a function that receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`
+and `CHF_VALUE`, before the indicators are put in long format) and returns one value per row
+(or a single value). The indicators of a cell with identical
+dimensions (ENT, STAT_VAL, TRDR) are a pair: they always get the same attributes. Different
+attributes for the indicators of one cell are not possible.
 }

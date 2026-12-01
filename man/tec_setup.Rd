@@ -4,13 +4,7 @@
 \alias{tec_setup}
 \title{Set up a TEC production run}
 \usage{
-tec_setup(
-  matrix_path,
-  year,
-  sending_country,
-  obs_status = function(cells) "A",
-  embargo_time = NA
-)
+tec_setup(matrix_path, year, sending_country)
 }
 \arguments{
 \item{matrix_path}{path to the DSD Matrix workbook.}
@@ -18,17 +12,6 @@ tec_setup(
 \item{year}{reference year.}
 
 \item{sending_country}{Eurostat code of the reporting country (REF_AREA).}
-
-\item{obs_status}{rule for OBS_STATUS, set the same way as CONF_STATUS: a function that
-receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`,
-`CHF_VALUE` and `CONF_STATUS`, before the two indicators are put in long format) and
-returns one status per row (or a single value). Default: `"A"` (normal value) for all
-cells. Combinations added by [fill_combinations()] always get `"A"`.}
-
-\item{embargo_time}{value written to EMBARGO_TIME of every row (default `NA` = no
-embargo). A `Date` or a string; it is written as given (dates as ISO `YYYY-MM-DD`).
-Different embargo dates per observation are not supported: overwrite the column of
-the finished datasets if you need that.}
 }
 \value{
 object of class `tec_setup` (a list).
