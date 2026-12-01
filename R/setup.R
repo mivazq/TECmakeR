@@ -30,6 +30,7 @@ tec_setup <- function(matrix_path, year, sending_country, template_file, obs_sta
   if (anyDuplicated(column_order) || !"TABLE_IDENTIFIER" %in% column_order)
     stop("Template ", template_file, " does not look like a list of records (check its header).", call. = FALSE)
   codes <- read_matrix_codes(matrix_path)
+  check_currencies(matrix_path)
   classifications <- read_matrix_classifications(matrix_path)
   nace_revision <- nace_revision_for_year(year)
   cpa_version <- if (year >= 2025) "2.2" else "2.1"

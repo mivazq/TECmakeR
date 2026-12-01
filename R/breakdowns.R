@@ -50,15 +50,18 @@
 
 # Finish a breakdown: summarise by `vars`, long format, fixed variables, order,
 # and check that all codes produced exist in the Matrix for this breakdown.
-.finish <- function(tbl, setup, id, vars, indicators = c("ENT", "STAT_VAL")) {
+.finish <- function(tbl, setup, id, vars) {
   if (.cp_varies(setup, id)) vars <- union(vars, "COUNTERPART_AREA")
   out <- tbl |> .summarise_values(vars, setup) |> .reshape_values(setup)
-  out <- out[out$INDICATOR %in% indicators, ]
+  out <- out[out$INDICATOR %in% .indicators(setup, id), ]
   out <- .add_fixed(out, setup, id)
   out <- .order_columns(out, setup)
   .check_codes(out, setup, id)
   out
 }
+
+# Indicators of breakdown `id`: as listed in the INDICATOR sheet of the Matrix (no defaults)
+.indicators <- function(setup, id) matrix_codes(setup$codes, "INDICATOR", id)
 
 .check_codes <- function(tbl, setup, id) {
   for (cn in intersect(names(setup$codes), names(tbl))) {
@@ -135,7 +138,7 @@ tec_B6 <- function(b, setup) {
   out <- lapply(names(n_top), function(tp)
     ranked[ranked$RANK <= n_top[[tp]], ] |> dplyr::mutate(TOP_ENTERPRISES = tp))
   dplyr::bind_rows(out) |> dplyr::select(-"RANK") |>
-    .finish(setup, "B6", c("FLOW", "ACTIVITY", "TOP_ENTERPRISES"), indicators = "STAT_VAL")
+    .finish(setup, "B6", c("FLOW", "ACTIVITY", "TOP_ENTERPRISES"))
 }
 
 # B7: Activity x TYPE_TRADER (also totals across FLOW) --------------------------
@@ -162,7 +165,7 @@ tec_B9 <- function(b, setup) {
 # B10: Activity x PRODUCT (value only) ------------------------------------------
 tec_B10 <- function(b, setup) {
   b |> .activity(setup, "B10") |> .cp(setup, "B10") |> .with_total("PRODUCT") |>
-    .finish(setup, "B10", c("FLOW", "ACTIVITY", "PRODUCT"), indicators = "STAT_VAL")
+    .finish(setup, "B10", c("FLOW", "ACTIVITY", "PRODUCT"))
 }
 
 # B11: Trade population (all enterprises, not only BR) --------------------------
@@ -178,9 +181,10 @@ tec_B11 <- function(base_all, setup) {
   x <- dplyr::bind_rows(x, dplyr::mutate(x, TRADE_POPULATION = "_T"), brm)
   x <- dplyr::bind_rows(x, dplyr::mutate(x, FLOW = "_T"))
   out <- .finish(x, setup, "B11", c("FLOW", "TRADE_POPULATION"))
-  # number of traders (TRDR) = number of entities in CH data
-  out <- dplyr::bind_rows(out, out |> dplyr::filter(.data$INDICATOR == "ENT") |>
-                            dplyr::mutate(INDICATOR = "TRDR"))
+  # number of traders (TRDR) = number of entities in CH data, if the Matrix lists TRDR for B11
+  if ("TRDR" %in% .indicators(setup, "B11"))
+    out <- dplyr::bind_rows(out, out |> dplyr::filter(.data$INDICATOR == "ENT") |>
+                              dplyr::mutate(INDICATOR = "TRDR"))
   # only the indicators to be provided for each reference population
   keep <- list(`_T` = "STAT_VAL", `_U` = "STAT_VAL", BR = c("STAT_VAL", "TRDR", "ENT"), NRT = c("STAT_VAL", "TRDR"),
                PI = c("STAT_VAL", "TRDR"), NCL = c("STAT_VAL", "TRDR", "ENT"), BRM = c("STAT_VAL", "ENT"))

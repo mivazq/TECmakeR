@@ -13,19 +13,45 @@
 #' @export
 read_matrix_codes <- function(path) {
   sheets <- setdiff(readxl::excel_sheets(path), .matrix_skip)
-  read_one <- function(sheet) {
-    m <- as.data.frame(readxl::read_excel(path, sheet = sheet, col_names = FALSE,
-                                          col_types = "text", .name_repair = "minimal"))
-    hdr <- trimws(as.character(unlist(m[1, ])))
-    bcols <- which(grepl("^B[0-9]+$", hdr))
-    body <- m[-1, , drop = FALSE]
-    out <- data.frame(code = trimws(gsub("\u00a0", " ", body[[1]])),
-                      label = if (ncol(body) >= 2) as.character(body[[2]]) else NA_character_,
-                      stringsAsFactors = FALSE)
-    for (i in bcols) out[[hdr[i]]] <- !is.na(body[[i]]) & trimws(body[[i]]) != ""
-    out[!is.na(out$code) & out$code != "", , drop = FALSE]
-  }
-  stats::setNames(lapply(sheets, read_one), sheets)
+  stats::setNames(lapply(sheets, function(sheet) .read_code_sheet(path, sheet)), sheets)
+}
+
+# One code-list sheet: `code`, `label` and a logical column per breakdown
+.read_code_sheet <- function(path, sheet) {
+  m <- as.data.frame(readxl::read_excel(path, sheet = sheet, col_names = FALSE,
+                                        col_types = "text", .name_repair = "minimal"))
+  hdr <- trimws(as.character(unlist(m[1, ])))
+  bcols <- which(grepl("^B[0-9]+$", hdr))
+  body <- m[-1, , drop = FALSE]
+  out <- data.frame(code = trimws(gsub("\u00a0", " ", body[[1]])),
+                    label = if (ncol(body) >= 2) as.character(body[[2]]) else NA_character_,
+                    stringsAsFactors = FALSE)
+  for (i in bcols) out[[hdr[i]]] <- !is.na(body[[i]]) & trimws(body[[i]]) != ""
+  out[!is.na(out$code) & out$code != "", , drop = FALSE]
+}
+
+#' Check the currencies of the Matrix against the table of reporting countries
+#'
+#' The UNIT_MEASURE sheet of the Matrix lists the currencies that may be reported (and `PN`,
+#' pure number, which is ignored here). They should be exactly the currencies of the table of
+#' reporting countries ([reporting_countries_table()]); otherwise a warning says which are
+#' missing on either side.
+#' @param path path to the Matrix .xlsx.
+#' @param currencies currencies to compare with (default: those of the table of reporting
+#'   countries).
+#' @return invisibly, a list with `missing_in_table` and `missing_in_matrix`.
+#' @export
+check_currencies <- function(path, currencies = unique(reporting_countries$currency)) {
+  in_matrix <- setdiff(.read_code_sheet(path, "UNIT_MEASURE")$code, "PN")
+  out <- list(missing_in_table = setdiff(in_matrix, currencies),
+              missing_in_matrix = setdiff(currencies, in_matrix))
+  if (length(out$missing_in_table))
+    warning("Currencies in the Matrix (UNIT_MEASURE) but not in the table of reporting countries: ",
+            toString(out$missing_in_table), ".", call. = FALSE)
+  if (length(out$missing_in_matrix))
+    warning("Currencies in the table of reporting countries but not in the Matrix (UNIT_MEASURE): ",
+            toString(out$missing_in_matrix), ".", call. = FALSE)
+  invisible(out)
 }
 
 #' Codes of one concept used in one breakdown
