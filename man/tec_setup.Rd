@@ -20,5 +20,7 @@ object of class `tec_setup` (a list).
 Reads everything that depends on the year from the Matrix delivered by
 Eurostat: column order of the datasets, code lists, fixed variables per breakdown, activity aggregates,
 priorities. Group (member state or EFTA&CC) and currency of the reporting
-country come from [reporting_countries_table()].
+country come from [reporting_countries_table()]. Stops if the Matrix does not use the NACE
+revision and CPA version of the year (NACE Rev. 2 and CPA 2.1 up to 2024, Rev. 2.1 and CPA 2.2
+from 2025).
 }

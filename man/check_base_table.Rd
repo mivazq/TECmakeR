@@ -4,21 +4,19 @@
 \alias{check_base_table}
 \title{Check (and minimally clean) the base table}
 \usage{
-check_base_table(base, codes, year)
+check_base_table(base, setup)
 }
 \arguments{
 \item{base}{base table (data frame).}
 
-\item{codes}{code lists of the Matrix (element `codes` of the setup).}
-
-\item{year}{reference year.}
+\item{setup}{a [tec_setup()] object (its code lists and reference year are used).}
 }
 \value{
 the (possibly cleaned) base table.
 }
 \description{
 Strict contract: all columns present with exactly the Eurostat names, final
-Eurostat codes only (every coded column, `PRODUCT` included, is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
+Eurostat codes only (every coded column is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
 for the NACE revision of `year`. Missing values in ACTIVITY_3D, NUMBER_EMPL,
 TYPE_CONTROL, EXPORTS_INTENSITY and NUMBER_PARTNERS become `_U` **with a
 warning stating how many observations were changed**; missing values anywhere
