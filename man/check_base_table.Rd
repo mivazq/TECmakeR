@@ -22,5 +22,6 @@ Eurostat codes only (every coded column, `PRODUCT` included, is checked against 
 for the NACE revision of `year`. Missing values in ACTIVITY_3D, NUMBER_EMPL,
 TYPE_CONTROL, EXPORTS_INTENSITY and NUMBER_PARTNERS become `_U` **with a
 warning stating how many observations were changed**; missing values anywhere
-else are an error.
+else are an error. `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
+in base units (e.g. USD, not millions of USD): the datasets are reported without decimals.
 }

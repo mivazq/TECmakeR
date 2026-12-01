@@ -37,8 +37,8 @@ named list of data frames `B1` ... `B11`.
 \description{
 The attributes of the observations are set per cell by three rules, which are national
 choices and independent of each other: `conf_status`, `obs_status` and `embargo_time`. Each is
-a function that receives the table of cells (all dimensions of the breakdown plus `ENT_VALUE`
-and `CHF_VALUE`, before the indicators are put in long format) and returns one value per row
+a function that receives the table of cells (all dimensions of the breakdown plus `ENT`
+and `STAT_VAL`, before the indicators are put in long format) and returns one value per row
 (or a single value). The indicators of a cell with identical
 dimensions (ENT, STAT_VAL, TRDR) are a pair: they always get the same attributes. Different
 attributes for the indicators of one cell are not possible.

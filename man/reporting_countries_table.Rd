@@ -7,7 +7,7 @@
 reporting_countries_table()
 }
 \value{
-data frame with `code`, `name`, `group` ("MS" or "EFTA&CC"), `currency`
+data frame with `code`, `name`, `reporting_group` ("MS" or "EFTA&CC"), `currency`
   (currency before the euro), `euro_from` (year the euro was adopted, if later).
 }
 \description{

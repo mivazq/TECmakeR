@@ -4,7 +4,12 @@
 \alias{fill_combinations}
 \title{Fill the combinations required by the Matrix}
 \usage{
-fill_combinations(breakdowns, setup, obs_status = "A", embargo_time = NA)
+fill_combinations(
+  breakdowns,
+  setup,
+  obs_status = function(cells) "A",
+  embargo_time = function(cells) NA_character_
+)
 }
 \arguments{
 \item{breakdowns}{named list `B1`... as returned by [build_breakdowns()].}
@@ -12,10 +17,11 @@ fill_combinations(breakdowns, setup, obs_status = "A", embargo_time = NA)
 \item{setup}{a [tec_setup()] object: its sending country is written to REF_AREA
 and its currency to UNIT_MEASURE of `STAT_VAL` rows.}
 
-\item{obs_status}{OBS_STATUS of the added combinations (default `"A"`, normal value).}
-
-\item{embargo_time}{EMBARGO_TIME of the added combinations: a single time stamp
-`"YYYY-MM-DDTHH:MM:SS"`, `POSIXct`, `Date` or date as text (default `NA`, no embargo).}
+\item{obs_status, embargo_time}{rules for OBS_STATUS and EMBARGO_TIME of the added
+combinations, as in [build_breakdowns()]: functions that receive the table of the added
+cells (the dimensions that vary in the breakdown, `ENT = 0` and `STAT_VAL = 0`) and
+return one value per row (or a single value). The indicators of a cell get the same values.
+Defaults: `"A"` (normal value) and `NA` (no embargo).}
 }
 \value{
 list with `filled` (named list of completed tables) and `added`
@@ -27,8 +33,8 @@ The rows of every dataset are generated from the Matrix: all combinations of the
 lists for the breakdown (with the fixed concepts of the reporting country), sorted by the
 dimensions of the DSD in DSD order, each dimension in the order of its code sheet. A row of a
 breakdown that is not among them is an error. Combinations missing in the breakdown are
-added with `OBS_VALUE = 0`, `CONF_STATUS = "F"` (always) and the given `obs_status` and
-`embargo_time`. The one exception is `TRDR` for trade population `PI` in B11, which is
+added with `OBS_VALUE = 0`, `CONF_STATUS = "F"` (always) and the OBS_STATUS and EMBARGO_TIME
+given by the rules `obs_status` and `embargo_time`. The one exception is `TRDR` for trade population `PI` in B11, which is
 optional: rows the breakdown has are kept, none is added (a country may report it for some
 flows or counterparts only). The columns are in the order of the Matrix sheet, starting with
 `DATAFLOW`.

@@ -66,8 +66,7 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
   (source: `data-raw/reporting_countries.csv`; please check it, rebuild with `data-raw/build_sysdata.R`).
   Where the Matrix marks COUNTERPART_AREA as partly used (`%`), member states report W1, B00 and D0,
   EFTA&CC countries only W1 (fixed).
-* Equivalence with the previous scripts on synthetic data: `data-raw/equiv_breakdowns.R`.
-* Tests: `devtools::test()`.
+* Tests: `testthat::test_local()`.
 
 ## Contents of the package
 
