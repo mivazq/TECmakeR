@@ -2,7 +2,7 @@
 % Please edit documentation in R/pipeline.R
 \name{save_results}
 \alias{save_results}
-\title{Save datasets (.Rdata and .csv) and the secondary confidentiality log}
+\title{Save datasets (.Rdata and SDMX-CSV) and the secondary confidentiality log}
 \usage{
 save_results(result, dir)
 }
@@ -12,5 +12,6 @@ save_results(result, dir)
 \item{dir}{output directory (created if needed).}
 }
 \description{
-Save datasets (.Rdata and .csv) and the secondary confidentiality log
+The .csv of each dataset follows the Eurostat format: semicolon-separated, CRLF between
+records, UTF-8, no quotes, empty missing values.
 }

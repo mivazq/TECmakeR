@@ -57,7 +57,38 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
        propagation = propagation, validation_final = validation1)
 }
 
-#' Save datasets (.Rdata and .csv) and the secondary confidentiality log
+# Numbers as text, each on its own (no common number of decimals), never in scientific notation
+.num_text <- function(x) {
+  out <- sprintf("%.15g", x)
+  sci <- grepl("e", out, fixed = TRUE)
+  out[sci] <- vapply(x[sci], format, "", scientific = FALSE, trim = TRUE, digits = 15)
+  out
+}
+
+# Write a dataset as SDMX-CSV like the Eurostat templates: header row, semicolon as field
+# separator, CRLF as record separator (none after the last record), UTF-8 without BOM, no
+# quotes, missing values empty, numbers never in scientific notation. Stops if a field would
+# break this format (it contains a semicolon, a quote or a line break).
+.write_sdmx_csv <- function(df, file) {
+  df[] <- lapply(df, function(x) {
+    miss <- is.na(x)
+    x <- if (is.numeric(x)) .num_text(x) else as.character(x)
+    x[miss] <- ""
+    x
+  })
+  bad <- vapply(df, function(x) any(grepl("[;\"\r\n]", x)), logical(1))
+  if (any(bad)) stop("Column(s) ", toString(names(df)[bad]),
+                     " contain(s) a semicolon, a quote or a line break; not valid in SDMX-CSV.", call. = FALSE)
+  lines <- c(paste(names(df), collapse = ";"), if (nrow(df)) do.call(paste, c(unname(df), sep = ";")))
+  con <- file(file, "wb"); on.exit(close(con))
+  writeBin(charToRaw(enc2utf8(paste(lines, collapse = "\r\n"))), con)
+  invisible(file)
+}
+
+#' Save datasets (.Rdata and SDMX-CSV) and the secondary confidentiality log
+#'
+#' The .csv of each dataset follows the Eurostat format: semicolon-separated, CRLF between
+#' records, UTF-8, no quotes, empty missing values.
 #' @param result output of [run_validation_pipeline()] (or a list `datasets`, `log`).
 #' @param dir output directory (created if needed).
 #' @export
@@ -66,8 +97,7 @@ save_results <- function(result, dir) {
   for (b in names(result$datasets)) {
     assign(b, result$datasets[[b]])
     save(list = b, file = file.path(dir, paste0(b, ".Rdata")))
-    utils::write.table(result$datasets[[b]], file.path(dir, paste0(b, ".csv")), sep = ";", dec = ".",
-                       row.names = FALSE, na = "", fileEncoding = "UTF-8")
+    .write_sdmx_csv(result$datasets[[b]], file.path(dir, paste0(b, ".csv")))
   }
   utils::write.table(result$log, file.path(dir, "secondary_confidentiality_log.csv"), sep = ";", dec = ".",
                      row.names = FALSE, na = "", fileEncoding = "UTF-8")

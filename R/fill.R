@@ -1,84 +1,74 @@
-# Fill all combinations required by the Eurostat templates ----------------------
+# Fill all combinations required by the Matrix ---------------------------------
 
-#' Fill the combinations required by the templates
+#' Fill the combinations required by the Matrix
 #'
-#' Every row of a breakdown must exist in its template (error otherwise).
-#' The result has the template's rows and columns in exactly the template's order
-#' (column order: header of the Matrix sheet; a template with other columns is an error).
-#' Combinations that are in the template but not in the breakdown are added with
-#' `OBS_VALUE = 0` (always) and the given `obs_status` and `conf_status`.
+#' The rows of every dataset are generated from the Matrix: all combinations of the codes it
+#' lists for the breakdown (with the fixed concepts of the reporting country), sorted by the
+#' dimensions of the DSD in DSD order, each dimension in the order of its code sheet. A row of a
+#' breakdown that is not among them is an error. Combinations missing in the breakdown are
+#' added with `OBS_VALUE = 0` (always) and the given `obs_status` and `conf_status`. The one
+#' exception is `TRDR` for trade population `PI` in B11, which is optional: rows the breakdown
+#' has are kept, none is added (a country may report it for some flows or counterparts only).
+#' The columns are in the order of the Matrix sheet, starting with `DATAFLOW`.
 #' @param breakdowns named list `B1`... as returned by [build_breakdowns()].
-#' @param template_files character vector with the exact paths of the template
-#'   csv files (one per breakdown). The breakdown of each file is read from its
-#'   `TABLE_IDENTIFIER` column, not from the file name.
+#' @param setup a [tec_setup()] object: its sending country is written to REF_AREA
+#'   and its currency to UNIT_MEASURE of `STAT_VAL` rows, its embargo time to EMBARGO_TIME.
 #' @param obs_status OBS_STATUS of the added combinations (default `"A"`, normal value).
 #' @param conf_status CONF_STATUS of the added combinations (default `"F"`, free).
-#' @param setup a [tec_setup()] object: its sending country is written to REF_AREA
-#'   (templates may carry another country) and its currency to UNIT_MEASURE of
-#'   `STAT_VAL` rows, its embargo time to EMBARGO_TIME.
 #' @return list with `filled` (named list of completed tables) and `added`
 #'   (named list: the new combinations per breakdown: the columns that vary in that
 #'   breakdown according to the Matrix, INDICATOR, OBS_VALUE, OBS_STATUS and CONF_STATUS).
 #' @export
-fill_combinations <- function(breakdowns, template_files, setup, obs_status = "A", conf_status = "F") {
+fill_combinations <- function(breakdowns, setup, obs_status = "A", conf_status = "F") {
   for (a in c("obs_status", "conf_status")) {
     v <- get(a)
     if (!is.character(v) || length(v) != 1 || is.na(v) || !nzchar(v))
       stop("`", a, "` must be a single non-empty string.", call. = FALSE)
   }
-  sending_country <- setup$sending_country; currency <- setup$currency
-  templates <- lapply(template_files, function(f)
-    tibble::as_tibble(data.table::fread(file = f, colClasses = "character")))
-  ids <- vapply(seq_along(templates), function(i) {
-    id <- unique(templates[[i]]$TABLE_IDENTIFIER)
-    if (length(id) != 1) stop("Template ", template_files[i], " must contain exactly one TABLE_IDENTIFIER.", call. = FALSE)
-    id
-  }, character(1))
-  if (anyDuplicated(ids)) stop("Several template files for the same breakdown: ",
-                               toString(unique(ids[duplicated(ids)])), call. = FALSE)
-  names(templates) <- ids
-  templates <- templates[order(as.integer(sub("^B", "", ids)))]
+  key <- setup$dimensions
   filled <- list(); added <- list()
-  for (id in names(templates)) {
-    if (is.null(breakdowns[[id]])) stop("Breakdown ", id, " has a template but was not built.", call. = FALSE)
+  ids <- names(breakdowns)[order(as.integer(sub("^B", "", names(breakdowns))))]
+  for (id in ids) {
     for (a in c("OBS_STATUS", "CONF_STATUS")) {
       v <- if (a == "OBS_STATUS") obs_status else conf_status
       ok <- .matrix_codes(setup$codes, a, id)
       if (!v %in% ok) stop(tolower(a), " '", v, "' is not allowed in the Matrix for ", id,
                            " (allowed: ", toString(ok), ").", call. = FALSE)
     }
-    rdata <- breakdowns[[id]]
-    if (!setequal(names(templates[[id]]), setup$column_order))
-      stop("Template of ", id, " has other columns than the first row of the Matrix sheet.", call. = FALSE)
-    csv <- templates[[id]] |>
-      dplyr::select(-dplyr::any_of(c("OBS_VALUE", "OBS_STATUS", "CONF_STATUS", "EMBARGO_TIME")))
-    csv <- csv |> dplyr::mutate(
-      REF_AREA = sending_country,
-      UNIT_MEASURE = dplyr::if_else(.data$INDICATOR == "STAT_VAL", currency, .data$UNIT_MEASURE))
-    key <- setdiff(colnames(csv), "DATAFLOW")
-    rdata_k <- rdata |> dplyr::mutate(dplyr::across(dplyr::all_of(key), as.character))
+    grid <- .row_grid(setup, id)
+    d <- breakdowns[[id]]
+    for (k in key) {
+      bad <- setdiff(unique(as.character(d[[k]])), levels(grid[[k]]))
+      if (length(bad)) stop(id, ": ", k, " code(s) not in the Matrix: ", toString(bad), call. = FALSE)
+      d[[k]] <- factor(as.character(d[[k]]), levels = levels(grid[[k]]))
+    }
+    # TRDR for PI in B11 is optional: only the rows the breakdown has are kept, none is added
+    if (id == "B11") {
+      opt <- grid$INDICATOR == "TRDR" & grid$TRADE_POPULATION == "PI"
+      have <- do.call(paste, c(lapply(d[key], as.character), sep = "|"))
+      grid <- grid[!opt | do.call(paste, c(lapply(grid[key], as.character), sep = "|")) %in% have, ]
+    }
+    d <- d[c(key, "OBS_VALUE", "OBS_STATUS", "CONF_STATUS")]
+    extra <- dplyr::anti_join(d, grid, by = key)
+    if (nrow(extra) > 0) stop(id, ": ", nrow(extra), " row(s) of our table are not among the rows required by the Matrix.", call. = FALSE)
 
-    extra <- dplyr::anti_join(rdata_k, csv, by = key)
-    if (nrow(extra) > 0) stop(id, ": ", nrow(extra), " row(s) of our table do not exist in the template.", call. = FALSE)
-
-    new <- dplyr::anti_join(csv, rdata_k, by = key)
-    if (nrow(new) > 0) {
-      new <- dplyr::mutate(new, OBS_VALUE = 0, OBS_STATUS = obs_status, CONF_STATUS = conf_status)
+    out <- dplyr::left_join(grid, d, by = key, relationship = "one-to-one")
+    new <- is.na(out$OBS_VALUE)
+    out$OBS_VALUE[new] <- 0; out$OBS_STATUS[new] <- obs_status; out$CONF_STATUS[new] <- conf_status
+    if (any(new)) {
       # report only the columns that vary in this breakdown (Matrix: `#` / `%`) and INDICATOR
       lay <- setup$layout[setup$layout$breakdown == id, ]
       varying <- c(lay$concept[is.na(lay$fixed)], "INDICATOR")
-      added[[id]] <- dplyr::select(new, dplyr::all_of(intersect(setup$column_order,
-                                                     c(varying, "OBS_VALUE", "OBS_STATUS", "CONF_STATUS"))))
+      rep <- out[new, intersect(setup$column_order, c(varying, "OBS_VALUE", "OBS_STATUS", "CONF_STATUS"))]
+      rep[] <- lapply(rep, function(x) if (is.factor(x)) as.character(x) else x)
+      added[[id]] <- tibble::as_tibble(rep)
     }
-
-    filled[[id]] <- dplyr::left_join(csv, rdata_k, by = key, relationship = "many-to-one") |>
-      dplyr::relocate("OBS_VALUE", "OBS_STATUS", "CONF_STATUS", .after = "TIME_PERIOD") |>
-      dplyr::mutate(OBS_VALUE = dplyr::coalesce(.data$OBS_VALUE, 0),
-                    OBS_STATUS = dplyr::coalesce(.data$OBS_STATUS, obs_status),
-                    CONF_STATUS = dplyr::coalesce(.data$CONF_STATUS, conf_status),
-                    EMBARGO_TIME = setup$embargo_time) |>
-      # columns exactly as in the template (rows are already in template order)
-      dplyr::select(dplyr::all_of(setup$column_order))
+    out[] <- lapply(out, function(x) if (is.factor(x)) as.character(x) else x)
+    out$DATAFLOW <- .dataflow(id, setup$year)
+    out$UNIT_MEASURE <- ifelse(out$INDICATOR == "STAT_VAL", setup$currency, "PN")
+    out$DECIMALS <- setup$fixed[["DECIMALS"]]; out$UNIT_MULT <- setup$fixed[["UNIT_MULT"]]
+    out$EMBARGO_TIME <- setup$embargo_time
+    filled[[id]] <- tibble::as_tibble(out[setup$column_order])
   }
   list(filled = filled, added = added)
 }

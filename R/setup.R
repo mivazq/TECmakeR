@@ -24,6 +24,9 @@ tec_setup <- function(matrix_path, year, sending_country, obs_status = function(
   stopifnot("`obs_status` must be a function" = is.function(obs_status))
   if (length(embargo_time) != 1) stop("`embargo_time` must be a single value.", call. = FALSE)
   column_order <- .read_matrix_columns(matrix_path)
+  dimensions <- .read_matrix_dimensions(matrix_path)
+  if (!all(dimensions %in% column_order))
+    stop("The Overview sheet of the Matrix lists dimensions that are not columns of the Matrix sheet.", call. = FALSE)
   codes <- .read_matrix_codes(matrix_path)
   .check_currencies(matrix_path)
   .check_countries(matrix_path)
@@ -33,7 +36,7 @@ tec_setup <- function(matrix_path, year, sending_country, obs_status = function(
     # values identical in every row of every dataset
     fixed = c(FREQ = "A", TIME_PERIOD = as.character(year), REF_AREA = sending_country,
               DECIMALS = "0", UNIT_MULT = "0"),
-    matrix_path = matrix_path, column_order = column_order, codes = codes,
+    matrix_path = matrix_path, column_order = column_order, dimensions = dimensions, codes = codes,
     layout = .read_matrix_layout(matrix_path, codes, info$group),
     aggregates = .activity_aggregates(codes),
     priority = .build_priority(codes)),

@@ -2,26 +2,15 @@
 % Please edit documentation in R/fill.R
 \name{fill_combinations}
 \alias{fill_combinations}
-\title{Fill the combinations required by the templates}
+\title{Fill the combinations required by the Matrix}
 \usage{
-fill_combinations(
-  breakdowns,
-  template_files,
-  setup,
-  obs_status = "A",
-  conf_status = "F"
-)
+fill_combinations(breakdowns, setup, obs_status = "A", conf_status = "F")
 }
 \arguments{
 \item{breakdowns}{named list `B1`... as returned by [build_breakdowns()].}
 
-\item{template_files}{character vector with the exact paths of the template
-csv files (one per breakdown). The breakdown of each file is read from its
-`TABLE_IDENTIFIER` column, not from the file name.}
-
 \item{setup}{a [tec_setup()] object: its sending country is written to REF_AREA
-(templates may carry another country) and its currency to UNIT_MEASURE of
-`STAT_VAL` rows, its embargo time to EMBARGO_TIME.}
+and its currency to UNIT_MEASURE of `STAT_VAL` rows, its embargo time to EMBARGO_TIME.}
 
 \item{obs_status}{OBS_STATUS of the added combinations (default `"A"`, normal value).}
 
@@ -33,9 +22,12 @@ list with `filled` (named list of completed tables) and `added`
   breakdown according to the Matrix, INDICATOR, OBS_VALUE, OBS_STATUS and CONF_STATUS).
 }
 \description{
-Every row of a breakdown must exist in its template (error otherwise).
-The result has the template's rows and columns in exactly the template's order
-(column order: header of the Matrix sheet; a template with other columns is an error).
-Combinations that are in the template but not in the breakdown are added with
-`OBS_VALUE = 0` (always) and the given `obs_status` and `conf_status`.
+The rows of every dataset are generated from the Matrix: all combinations of the codes it
+lists for the breakdown (with the fixed concepts of the reporting country), sorted by the
+dimensions of the DSD in DSD order, each dimension in the order of its code sheet. A row of a
+breakdown that is not among them is an error. Combinations missing in the breakdown are
+added with `OBS_VALUE = 0` (always) and the given `obs_status` and `conf_status`. The one
+exception is `TRDR` for trade population `PI` in B11, which is optional: rows the breakdown
+has are kept, none is added (a country may report it for some flows or counterparts only).
+The columns are in the order of the Matrix sheet, starting with `DATAFLOW`.
 }

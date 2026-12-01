@@ -8,7 +8,7 @@
     dplyr::group_by(dplyr::across(dplyr::all_of(vars))) |>
     dplyr::summarise(ENT_VALUE = dplyr::n_distinct(.data$entid),
                      CHF_VALUE = sum(.data$CHF_VALUE), .groups = "drop") |>
-    dplyr::mutate(CONF_STATUS = dplyr::if_else(.data$ENT_VALUE < 4, "C", "F"))
+    dplyr::mutate(CONF_STATUS = dplyr::if_else(.data$ENT_VALUE < 4, "C", "F")) |> .chr_codes()
   # OBS_STATUS: set by the rule given to tec_setup(), like CONF_STATUS
   st <- setup$obs_status(cells)
   if (!is.character(st) || anyNA(st) || !(length(st) %in% c(1, nrow(cells))))
@@ -33,20 +33,33 @@
   tbl
 }
 
-# Columns of a dataset in the order of the template (the template also has DATAFLOW,
-# which is added from the template when combinations are filled)
+# Columns of a dataset in the order of the Matrix sheet (DATAFLOW is added when
+# combinations are filled)
 .order_columns <- function(tbl, setup) {
   want <- setdiff(setup$column_order, "DATAFLOW")
   missing <- setdiff(want, names(tbl)); extra <- setdiff(names(tbl), want)
   if (length(missing) || length(extra))
-    stop("Columns of the dataset do not match the template.",
+    stop("Columns of the dataset do not match the Matrix.",
          if (length(missing)) paste0(" Missing: ", toString(missing), "."),
-         if (length(extra)) paste0(" Not in the template: ", toString(extra), "."), call. = FALSE)
+         if (length(extra)) paste0(" Not in the Matrix: ", toString(extra), "."), call. = FALSE)
   tbl[, want]
 }
 
+# Set a code column to one value, keeping it a factor if it is one
+.set_code <- function(tbl, var, value) {
+  lev <- levels(tbl[[var]])
+  tbl[[var]] <- if (is.null(lev)) value else factor(rep(value, nrow(tbl)), levels = union(lev, value))
+  tbl
+}
+
+# Code columns back to character (the datasets leave the package as text)
+.chr_codes <- function(tbl) {
+  tbl[] <- lapply(tbl, function(x) if (is.factor(x)) as.character(x) else x)
+  tbl
+}
+
 # Add a total (`_T`) copy of `tbl` for variable `var`
-.with_total <- function(tbl, var) dplyr::bind_rows(tbl, dplyr::mutate(tbl, !!var := "_T"))
+.with_total <- function(tbl, var) dplyr::bind_rows(tbl, .set_code(tbl, var, "_T"))
 
 # Finish a breakdown: summarise by `vars`, long format, fixed variables, order,
 # and check that all codes produced exist in the Matrix for this breakdown.
@@ -73,8 +86,11 @@
 }
 
 # Activity expansion for breakdown `id`
-.activity <- function(tbl, setup, id)
-  .expand_activity(tbl, .matrix_codes(setup$codes, "ACTIVITY", id), setup$aggregates)
+.activity <- function(tbl, setup, id) {
+  x <- .expand_activity(tbl, .matrix_codes(setup$codes, "ACTIVITY", id), setup$aggregates)
+  x$ACTIVITY <- .code_factor(x$ACTIVITY, "ACTIVITY", setup)
+  x
+}
 
 # Does COUNTERPART_AREA vary in this breakdown? (always in B3/B4; elsewhere only for
 # member states, who report W1, B00 and D0; EFTA&CC countries report W1 only)
@@ -90,7 +106,9 @@
   cp <- .matrix_codes(setup$codes, "COUNTERPART_AREA", id)
   parts <- lapply(c("country_isoalpha2", "geo_area", "eco_area"), function(col)
     tbl[tbl[[col]] %in% cp, , drop = FALSE] |> dplyr::mutate(COUNTERPART_AREA = .data[[col]]))
-  dplyr::bind_rows(c(parts, list(dplyr::mutate(tbl, COUNTERPART_AREA = "W1"))))
+  out <- dplyr::bind_rows(c(parts, list(dplyr::mutate(tbl, COUNTERPART_AREA = "W1"))))
+  out$COUNTERPART_AREA <- .code_factor(out$COUNTERPART_AREA, "COUNTERPART_AREA", setup)
+  out
 }
 
 # B1: ACTIVITY -------------------------------------------------------------------
@@ -145,7 +163,7 @@
 .tec_B7 <- function(b, setup) {
   # also totals across FLOW
   x <- b |> .activity(setup, "B7") |> .cp(setup, "B7") |> .with_total("TYPE_TRADER")
-  x |> dplyr::bind_rows(dplyr::mutate(x, FLOW = "_T")) |>
+  x |> dplyr::bind_rows(.set_code(x, "FLOW", "_T")) |>
     .finish(setup, "B7", c("FLOW", "ACTIVITY", "TYPE_TRADER"))
 }
 
@@ -160,7 +178,7 @@
   # D = DI + DM
   x <- b |> .activity(setup, "B9") |> .cp(setup, "B9") |> .with_total("TYPE_CONTROL")
   x |> dplyr::bind_rows(x |> dplyr::filter(.data$TYPE_CONTROL %in% c("DI", "DM")) |>
-                          dplyr::mutate(TYPE_CONTROL = "D")) |>
+                          .set_code("TYPE_CONTROL", "D")) |>
     .finish(setup, "B9", c("FLOW", "ACTIVITY", "TYPE_CONTROL"))
 }
 
@@ -179,18 +197,17 @@
   keep_cols <- c("FLOW", "TRADE_POPULATION", "entid", "CHF_VALUE", "COUNTERPART_AREA")
   x <- base_all |> dplyr::select(dplyr::any_of(keep_cols))
   brm <- base_all |> dplyr::filter(.data$is_BRM) |>
-    dplyr::select(dplyr::any_of(keep_cols)) |> dplyr::mutate(TRADE_POPULATION = "BRM")
-  x <- dplyr::bind_rows(x, dplyr::mutate(x, TRADE_POPULATION = "_T"), brm)
-  x <- dplyr::bind_rows(x, dplyr::mutate(x, FLOW = "_T"))
+    dplyr::select(dplyr::any_of(keep_cols)) |> .set_code("TRADE_POPULATION", "BRM")
+  x <- dplyr::bind_rows(x, .set_code(x, "TRADE_POPULATION", "_T"), brm)
+  x <- dplyr::bind_rows(x, .set_code(x, "FLOW", "_T"))
   out <- .finish(x, setup, "B11", c("FLOW", "TRADE_POPULATION"))
   # number of traders (TRDR) = number of entities in CH data, if the Matrix lists TRDR for B11
   if ("TRDR" %in% .indicators(setup, "B11"))
     out <- dplyr::bind_rows(out, out |> dplyr::filter(.data$INDICATOR == "ENT") |>
                               dplyr::mutate(INDICATOR = "TRDR"))
-  # only the indicators to be provided for each reference population
-  keep <- list(`_T` = "STAT_VAL", `_U` = "STAT_VAL", BR = c("STAT_VAL", "TRDR", "ENT"), NRT = c("STAT_VAL", "TRDR"),
-               PI = c("STAT_VAL", "TRDR"), NCL = c("STAT_VAL", "TRDR", "ENT"), BRM = c("STAT_VAL", "ENT"))
-  ok <- mapply(function(tp, ind) ind %in% keep[[tp]], out$TRADE_POPULATION, out$INDICATOR)
+  # only the populations to be provided for each indicator (manual)
+  ok <- mapply(function(tp, ind) is.null(.b11_populations[[ind]]) || tp %in% .b11_populations[[ind]],
+               out$TRADE_POPULATION, out$INDICATOR)
   out[ok, ]
 }
 
@@ -204,6 +221,9 @@
 #' @export
 build_breakdowns <- function(base, setup, ids = 1:11) {
   base <- check_base_table(base, setup$codes, setup$year)
+  # inside the package the coded columns are factors with the order of the Matrix
+  for (cn in intersect(names(.concept_of), names(base)))
+    base[[cn]] <- .code_factor(base[[cn]], .concept_of[[cn]], setup)
   base_BR <- base[base$TRADE_POPULATION == "BR", ]
   fns <- list(B1 = .tec_B1, B2 = .tec_B2, B3 = .tec_B3, B4 = .tec_B4, B5 = .tec_B5, B6 = .tec_B6,
               B7 = .tec_B7, B8 = .tec_B8, B9 = .tec_B9, B10 = .tec_B10, B11 = .tec_B11)

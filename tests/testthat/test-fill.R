@@ -1,27 +1,59 @@
-test_that("fill adds missing combinations with zeros and checks template superset", {
-  d <- tempfile(); dir.create(d)
-  b <- data.frame(TABLE_IDENTIFIER = "B1", REF_AREA = "CH", FLOW = c("X", "M"), INDICATOR = "STAT_VAL",
-                  TIME_PERIOD = "2025", OBS_VALUE = c(10, 20), OBS_STATUS = "A", CONF_STATUS = "F",
-                  UNIT_MEASURE = "CHF", EMBARGO_TIME = NA, stringsAsFactors = FALSE)
-  tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = c("X", "M", "_T"),
-                     INDICATOR = "STAT_VAL", TIME_PERIOD = "2025", OBS_VALUE = "", OBS_STATUS = "",
-                     CONF_STATUS = "", UNIT_MEASURE = "EUR", EMBARGO_TIME = "")
-  utils::write.table(tmpl, file.path(d, "List_of_records_TEC2B1_EFTA&CC_2025.csv"), sep = ";", row.names = FALSE)
-  tf <- file.path(d, "List_of_records_TEC2B1_EFTA&CC_2025.csv")   # any file name works
-  setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA, column_order = colnames(tmpl),
-                codes = list(OBS_STATUS = data.frame(code = c("A", "E"), B1 = TRUE), CONF_STATUS = data.frame(code = c("F", "C"), B1 = TRUE)),
-                
-                layout = data.frame(breakdown = "B1", concept = "FLOW", fixed = NA_character_))
-  r <- fill_combinations(list(B1 = b), tf, setup)
+# Minimal setup: dimensions in DSD order, code sheets whose order is not alphabetical
+.fake_setup <- function(id = "B1", year = 2025) {
+  cs <- function(code) data.frame(code = code, setNames(list(TRUE), id))
+  list(year = year, sending_country = "CH", currency = "CHF", embargo_time = NA,
+       dimensions = c("TABLE_IDENTIFIER", "REF_AREA", "FLOW", "INDICATOR", "TIME_PERIOD"),
+       fixed = c(REF_AREA = "CH", TIME_PERIOD = as.character(year), DECIMALS = "0", UNIT_MULT = "0"),
+       column_order = c("DATAFLOW", "TABLE_IDENTIFIER", "REF_AREA", "FLOW", "INDICATOR", "TIME_PERIOD",
+                        "OBS_VALUE", "OBS_STATUS", "CONF_STATUS", "DECIMALS", "UNIT_MULT", "UNIT_MEASURE", "EMBARGO_TIME"),
+       codes = list(FLOW = cs(c("_T", "X", "M")), INDICATOR = cs(c("STAT_VAL", "ENT", "TRDR")),
+                    TRADE_POPULATION = cs(c("BR", "PI")),
+                    OBS_STATUS = cs(c("A", "E")), CONF_STATUS = cs(c("F", "C"))),
+       layout = data.frame(breakdown = id, concept = c("FLOW", "TRADE_POPULATION"), fixed = NA_character_))
+}
+.fake_cells <- function(id, ...) data.frame(TABLE_IDENTIFIER = id, REF_AREA = "CH", TIME_PERIOD = "2025",
+                                            OBS_VALUE = 1, OBS_STATUS = "A", CONF_STATUS = "F", ..., stringsAsFactors = FALSE)
+
+test_that("rows come from the Matrix in DSD dimension order; missing ones are added with zeros", {
+  s <- .fake_setup()
+  b <- .fake_cells("B1", FLOW = c("M", "X"), INDICATOR = "STAT_VAL")
+  r <- fill_combinations(list(B1 = b), s)
   f <- r$filled$B1
-  expect_equal(nrow(f), 3)
-  expect_equal(f$OBS_VALUE[f$FLOW == "_T"], 0)
-  expect_equal(f$CONF_STATUS[f$FLOW == "_T"], "F")
-  expect_equal(unique(f$REF_AREA), "CH"); expect_equal(unique(f$UNIT_MEASURE), "CHF")
-  expect_equal(nrow(r$added$B1), 1)
+  expect_equal(colnames(f), s$column_order)
+  # FLOW in the order of its code sheet, INDICATOR last within FLOW
+  expect_equal(paste(f$FLOW, f$INDICATOR), c("_T STAT_VAL", "_T ENT", "_T TRDR", "X STAT_VAL", "X ENT", "X TRDR", "M STAT_VAL", "M ENT", "M TRDR"))
+  expect_equal(unique(f$DATAFLOW), "ESTAT:COMEXT_TEC2B1_A(1.0)")
+  expect_equal(f$OBS_VALUE[f$FLOW == "_T"], c(0, 0, 0))
+  expect_equal(f$UNIT_MEASURE[f$INDICATOR == "STAT_VAL"], rep("CHF", 3)); expect_equal(unique(f$UNIT_MEASURE[f$INDICATOR == "ENT"]), "PN")
+  expect_equal(nrow(r$added$B1), 7)
   expect_equal(names(r$added$B1), c("FLOW", "INDICATOR", "OBS_VALUE", "OBS_STATUS", "CONF_STATUS"))
-  b2 <- rbind(b, transform(b[1, ], FLOW = "Z"))
-  expect_error(fill_combinations(list(B1 = b2), tf, setup), "do not exist in the template")
+  expect_equal(fill_combinations(list(B1 = transform(b, TIME_PERIOD = "2024")), .fake_setup(year = 2024))$filled$B1$DATAFLOW[1],
+               "ESTAT:COMEXT_TECB1_A(3.0)")
+  expect_error(fill_combinations(list(B1 = rbind(b, transform(b[1, ], FLOW = "Z"))), s), "not in the Matrix")
+})
+
+test_that("status of added combinations can be set (OBS_VALUE is always 0); invalid values are errors", {
+  s <- .fake_setup(); b <- .fake_cells("B1", FLOW = "X", INDICATOR = "STAT_VAL")
+  r <- fill_combinations(list(B1 = b), s, obs_status = "E", conf_status = "C")
+  f <- r$filled$B1
+  expect_equal(f$OBS_VALUE[f$FLOW == "M"], c(0, 0, 0)); expect_equal(unique(f$OBS_STATUS[f$FLOW == "M"]), "E")
+  expect_equal(unique(f$CONF_STATUS[f$FLOW == "M"]), "C")
+  expect_error(fill_combinations(list(B1 = b), s, obs_status = NA), "obs_status")
+  expect_error(fill_combinations(list(B1 = b), s, obs_status = "Z"), "not allowed in the Matrix")
+  expect_error(fill_combinations(list(B1 = b), s, conf_status = "Q"), "not allowed in the Matrix")
+})
+
+test_that("B11: TRDR for PI is optional: rows present are kept, none is added or removed", {
+  s <- .fake_setup("B11"); s$dimensions <- c("TABLE_IDENTIFIER", "REF_AREA", "FLOW", "TRADE_POPULATION", "INDICATOR", "TIME_PERIOD")
+  s$column_order <- append(s$column_order, "TRADE_POPULATION", 3)
+  s$layout <- data.frame(breakdown = "B11", concept = c("FLOW", "TRADE_POPULATION"), fixed = NA_character_)
+  n_opt <- function(r) sum(r$filled$B11$TRADE_POPULATION == "PI" & r$filled$B11$INDICATOR == "TRDR")
+  b <- .fake_cells("B11", FLOW = "X", TRADE_POPULATION = "BR", INDICATOR = "ENT")
+  expect_equal(n_opt(fill_combinations(list(B11 = b), s)), 0)
+  one <- rbind(b, transform(b, TRADE_POPULATION = "PI", INDICATOR = "TRDR"))     # only for FLOW X
+  r <- fill_combinations(list(B11 = one), s)
+  expect_equal(n_opt(r), 1)
+  expect_equal(r$filled$B11$FLOW[r$filled$B11$TRADE_POPULATION == "PI" & r$filled$B11$INDICATOR == "TRDR"], "X")
 })
 
 test_that("obs_status rule is applied per cell like CONF_STATUS", {
@@ -35,66 +67,10 @@ test_that("obs_status rule is applied per cell like CONF_STATUS", {
   expect_error(TECmakeR:::.summarise_values(tbl, "FLOW", bad), "obs_status")
 })
 
-test_that("filled table follows the template's column and row order", {
-  d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
-  tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", INDICATOR = "STAT_VAL",
-                     FLOW = c("_T", "X", "M"), TIME_PERIOD = "2025", UNIT_MEASURE = "EUR",
-                     EMBARGO_TIME = "", OBS_VALUE = "", OBS_STATUS = "", CONF_STATUS = "")
-  utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
-  b <- data.frame(TABLE_IDENTIFIER = "B1", REF_AREA = "CH", FLOW = c("M", "X"), INDICATOR = "STAT_VAL",
-                  TIME_PERIOD = "2025", OBS_VALUE = c(1, 2), OBS_STATUS = "A", CONF_STATUS = "F",
-                  UNIT_MEASURE = "CHF", EMBARGO_TIME = NA, stringsAsFactors = FALSE)
-  f <- fill_combinations(list(B1 = b), tf, list(sending_country = "CH", currency = "CHF", embargo_time = NA, column_order = colnames(tmpl),
-                codes = list(OBS_STATUS = data.frame(code = c("A", "E"), B1 = TRUE), CONF_STATUS = data.frame(code = c("F", "C"), B1 = TRUE)),
-                
-                                                layout = data.frame(breakdown = "B1", concept = "FLOW", fixed = NA_character_)))$filled$B1
-  expect_equal(colnames(f), colnames(tmpl))
-  expect_equal(f$FLOW, c("_T", "X", "M"))
-})
-
-test_that("status of added combinations can be set; OBS_VALUE is always 0", {
-  d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
-  tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = c("X", "M"),
-                     INDICATOR = "STAT_VAL", TIME_PERIOD = "2025", OBS_VALUE = "", OBS_STATUS = "",
-                     CONF_STATUS = "", UNIT_MEASURE = "EUR", EMBARGO_TIME = "")
-  utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
-  b <- data.frame(TABLE_IDENTIFIER = "B1", REF_AREA = "CH", FLOW = "X", INDICATOR = "STAT_VAL",
-                  TIME_PERIOD = "2025", OBS_VALUE = 5, OBS_STATUS = "A", CONF_STATUS = "F",
-                  UNIT_MEASURE = "CHF", EMBARGO_TIME = NA)
-  setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA, column_order = colnames(tmpl),
-                codes = list(OBS_STATUS = data.frame(code = c("A", "E"), B1 = TRUE), CONF_STATUS = data.frame(code = c("F", "C"), B1 = TRUE)),
-                
-                layout = data.frame(breakdown = "B1", concept = "FLOW", fixed = NA_character_))
-  r <- fill_combinations(list(B1 = b), tf, setup, obs_status = "E", conf_status = "C")
-  f <- r$filled$B1
-  expect_equal(f$OBS_VALUE[f$FLOW == "M"], 0)
-  expect_equal(f$OBS_STATUS, c("A", "E")); expect_equal(f$CONF_STATUS, c("F", "C"))
-  expect_equal(r$added$B1$OBS_STATUS, "E")
-  expect_error(fill_combinations(list(B1 = b), tf, setup, obs_status = NA), "obs_status")
-})
-
-test_that("invalid input is an error: template columns, status codes not in the Matrix", {
-  local({
-    d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
-    tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = "X",
-                       INDICATOR = "STAT_VAL", TIME_PERIOD = "2025", OBS_VALUE = "", UNIT_MEASURE = "EUR")
-    utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
-    b <- data.frame(TABLE_IDENTIFIER = "B1", REF_AREA = "CH", FLOW = "X", INDICATOR = "STAT_VAL",
-                    TIME_PERIOD = "2025", OBS_VALUE = 1, UNIT_MEASURE = "CHF")
-    setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA,
-                  column_order = c(colnames(tmpl), "EMBARGO_TIME"),
-                  codes = list(OBS_STATUS = data.frame(code = "A", B1 = TRUE), CONF_STATUS = data.frame(code = "F", B1 = TRUE)))
-    expect_error(fill_combinations(list(B1 = b), tf, setup), "other columns")
-  })
-  local({
-    d <- tempfile(); dir.create(d); tf <- file.path(d, "t.csv")
-    tmpl <- data.frame(DATAFLOW = "X", TABLE_IDENTIFIER = "B1", REF_AREA = "AT", FLOW = "X", INDICATOR = "STAT_VAL",
-                       TIME_PERIOD = "2025", OBS_VALUE = "", OBS_STATUS = "", CONF_STATUS = "", UNIT_MEASURE = "EUR", EMBARGO_TIME = "")
-    utils::write.table(tmpl, tf, sep = ";", row.names = FALSE)
-    setup <- list(sending_country = "CH", currency = "CHF", embargo_time = NA, column_order = colnames(tmpl),
-                  codes = list(OBS_STATUS = data.frame(code = c("A", "E"), B1 = TRUE),
-                               CONF_STATUS = data.frame(code = c("F", "C"), B1 = TRUE)))
-    expect_error(fill_combinations(list(B1 = data.frame()), tf, setup, obs_status = "Z"), "not allowed in the Matrix")
-    expect_error(fill_combinations(list(B1 = data.frame()), tf, setup, conf_status = "Q"), "not allowed in the Matrix")
-  })
+test_that("inside the package code columns are factors; they stay factors when a code is set, and end as text", {
+  x <- data.frame(FLOW = factor(c("M", "X"), levels = c("X", "M", "_T")), Z = c("a", "b"))
+  y <- .set_code(x, "FLOW", "_T")
+  expect_s3_class(y$FLOW, "factor"); expect_equal(levels(y$FLOW), c("X", "M", "_T")); expect_equal(as.character(y$FLOW), c("_T", "_T"))
+  expect_type(.set_code(x, "Z", "_T")$Z, "character")
+  expect_type(.chr_codes(y)$FLOW, "character")
 })

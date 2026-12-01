@@ -18,16 +18,18 @@ setup <- tec_setup("path/to/ITGS_TEC_DSD_Matrix.xlsx", year = 2025, sending_coun
 # runs the same check itself and builds nothing if it fails.
 # base <- check_base_table(base, setup$codes, 2025)
 bd    <- build_breakdowns(base, setup)                     # B1 ... B11
-fill  <- fill_combinations(bd, c("path/to/template_B1.csv", "path/to/template_B2.csv"),   # all 11 files
-                           setup)                          # fill$filled, fill$added
+fill  <- fill_combinations(bd, setup)                      # fill$filled, fill$added
 res   <- run_validation_pipeline(fill$filled, setup,
                                  rules_file   = "path/to/Validation_rules.xlsx",
                                  overlap_file = "path/to/Inter_dataset_consistency.xlsx")
 save_results(res, "results/3_after_validations")
 ```
 
-All Eurostat files are passed with their exact path; nothing is searched automatically. The
-breakdown of a template is read from its `TABLE_IDENTIFIER` column.
+The output files follow the Eurostat rules for file transmission (SDMX-CSV, SDMX v1 compliant): header row starting with `DATAFLOW`, columns in the order of the DSD, semicolon as field separator, CRLF as record separator, UTF-8, no quotes.
+
+All Eurostat files are passed with their exact path; nothing is searched automatically.
+
+The rows of every dataset are generated from the Matrix (all combinations of the codes it lists for the breakdown) and sorted by the dimensions of the DSD in DSD order, each dimension in the order of its code sheet. Trade population `PI` with indicator `TRDR` in B11 is optional: the rows the country provides are kept, none is added.
 
 ## Base table contract
 
@@ -66,8 +68,9 @@ R code (`R/`):
 * `nace.R`: NACE section lookup and revision handling.
 * `activity.R`: activity aggregates and mapping (3-digit up to the aggregates).
 * `checks.R`: `check_base_table()`, the input checks on the base table.
+* `rows.R`: row generator (rows, DSD dimension order, DATAFLOW) used by `fill_combinations()`.
 * `breakdowns.R`: `build_breakdowns()` and one function per table (`.tec_B1` to `.tec_B11`).
-* `fill.R`: adds the missing combinations from the template (zeros) and writes the fill report.
+* `fill.R`: generates the rows required by the Matrix, adds the missing combinations (zeros) and writes the fill report.
 * `priority.R`: priority tiers for secondary confidentiality (generic, activity, and the combined `.build_priority()`).
 * `engine.R`: rulebook reading and rule compilation; validation (`.run_validation()`, `.run_rule()`, `.check_ct()`); CONF constraints and the secondary step (`.fix_secondary_confidentiality()`, including the cleanup of redundant flags); overlap and propagation checks; dataset order.
 * `pipeline.R`: `run_validation_pipeline()` and saving the results and datasets.
