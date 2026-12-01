@@ -47,8 +47,8 @@ One row per enterprise x flow x country x product, with the value `STAT_VAL` (st
 EXPORTS_INTENSITY, TYPE_TRADER, NUMBER_PARTNERS, TRADE_POPULATION, is_BRM, FLOW,
 country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 
-* Trader id (`entid`) of private individuals / non-resident traders / missing ids must make the
-  number of distinct `entid` equal the number of traders (e.g. `PI_<postcode>`, `NRT_<postcode>`, `U_<postcode>`: one trader per postcode and population).
+* The number of distinct `entid` must equal the number of traders. Private individuals, non-resident traders and
+  traders without an id therefore need a pseudo id with a suffix specific to each individual trader (e.g. `PI_<suffix>`, `NRT_<suffix>`, `U_<suffix>`).
 * `STAT_VAL` must be positive integers (no decimals, no negatives, no zeros) in base units (e.g. USD, not millions of USD): the datasets are reported with `DECIMALS = 0` and `UNIT_MULT = 0`, which the package cannot verify for the unit.
 * No missing values: `check_base_table()` only checks and never modifies, so any `NA` is an error. Unknown values must be `_U`.
   The helpers below set `NA` to `_U` with a warning stating how many values were set.

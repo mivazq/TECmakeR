@@ -228,9 +228,9 @@
 }
 
 # B11: TRADE_POPULATION ----------------------------------------------------------
-# Private individuals and non-resident traders must carry pseudo ids that
-# include a postcode suffix, so the number of distinct `entid` is their number
-# of traders (see the BAZG `prepare_base`).
+# Private individuals, non-resident traders and unknown traders must carry pseudo ids with a
+# suffix specific to each individual trader, so the number of distinct `entid` is their number
+# of traders.
 .tec_B11 <- function(base_all, setup) {
   base_all <- .cp(base_all, setup, "B11")
   keep_cols <- c("FLOW", "TRADE_POPULATION", "entid", "STAT_VAL", "COUNTERPART_AREA")
@@ -240,7 +240,7 @@
   x <- dplyr::bind_rows(x, .set_code(x, "TRADE_POPULATION", "_T"), brm)
   x <- dplyr::bind_rows(x, .set_code(x, "FLOW", "_T"))
   out <- .finish(x, setup, "B11", c("FLOW", "TRADE_POPULATION"))
-  # number of traders (TRDR) = number of entities in CH data, if the Matrix lists TRDR for B11
+  # number of traders (TRDR) = number of distinct `entid`, if the Matrix lists TRDR for B11
   if ("TRDR" %in% .indicators(setup, "B11"))
     out <- dplyr::bind_rows(out, out |> dplyr::filter(.data$INDICATOR == "ENT") |>
                               dplyr::mutate(INDICATOR = "TRDR"))
