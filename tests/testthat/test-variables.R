@@ -24,3 +24,24 @@ test_that("trade without trader id is unknown trade (_U)", {
   expect_equal(tp$TRADE_POPULATION, c("_U", "BR"))
   expect_equal(tp$is_BRM, c(FALSE, FALSE))
 })
+test_that("ENT counts enterprise_id, TRDR counts legalunit_id (only where requested)", {
+  rules <- list(conf_status = function(cells) "F", obs_status = function(cells) "A", embargo_time = function(cells) NA)
+  tbl <- data.frame(FLOW = "X", legalunit_id = c("l1", "l2", "l3"), enterprise_id = c("e1", "e1", "e2"), STAT_VAL = 1)
+  cells <- .summarise_values(tbl, "FLOW", list(rules = rules, embargo_format = NA), trdr = TRUE)
+  expect_equal(c(cells$ENT, cells$TRDR), c(2, 3))
+  expect_false("TRDR" %in% names(.summarise_values(tbl, "FLOW", list(rules = rules, embargo_format = NA))))
+})
+test_that("TRDR below ENT is only a warning; missing ids are filled for B11", {
+  rules <- list(conf_status = function(cells) "F", obs_status = function(cells) "A", embargo_time = function(cells) NA)
+  tbl <- data.frame(FLOW = "X", legalunit_id = "l1", enterprise_id = c("e1", "e2"), STAT_VAL = 1)
+  expect_warning(.summarise_values(tbl, "FLOW", list(rules = rules, embargo_format = NA), trdr = TRUE), "fewer traders")
+  b <- data.frame(TRADE_POPULATION = c("BR", "PI", "NRT", "_U"), legalunit_id = c("l1", "l2", "l3", NA),
+                  enterprise_id = c("e1", NA, "x", NA))
+  f <- .fill_ids(b)
+  expect_equal(f$enterprise_id, c("e1", "l2", "l3", "UNKNOWN"))                 # PI/NRT: the legal unit
+  expect_equal(f$legalunit_id, c("l1", "l2", "l3", "UNKNOWN"))
+})
+test_that("type_trader_from_flows: missing ids give _U with a warning", {
+  expect_warning(r <- type_trader_from_flows(c("a", "a", "b", NA), c("X", "M", "X", "X")), "TYPE_TRADER: 1 missing")
+  expect_equal(r, c("TWT", "TWT", "OWT", "_U"))
+})

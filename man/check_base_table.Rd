@@ -15,10 +15,13 @@ check_base_table(base, setup)
 the base table (factors converted to character), invisibly.
 }
 \description{
-Strict contract: all columns present with exactly the Eurostat names, final
+Strict contract: all columns present with exactly the names of the package, final
 Eurostat codes only (every coded column is checked against the Matrix), `activity_3d` = section letter + 3 digits (or `_U`) valid
-for the NACE revision of `year`. Nothing is modified: missing values anywhere are an error
-(the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`).
+for the NACE revision of `year`. Nothing is modified: missing values are an error
+(the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`),
+except `enterprise_id` for the trade populations `PI`, `NRT` and `_U`, and `legalunit_id` for `_U`.
+`legalunit_id` (the traders, counted as `TRDR`) and `enterprise_id` (counted as `ENT`) may be identical,
+but a legal unit must belong to exactly one enterprise.
 The partner (`country_isoalpha2`) must be a code of the table of partner countries of the package,
 otherwise the package stops (see `data-raw/counterpart_areas.csv`).
 `STAT_VAL` must be positive integers (no decimals, negatives or zeros)

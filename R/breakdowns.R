@@ -3,11 +3,18 @@
 # varying concepts to the codes of the Matrix, add totals, call .finish().
 # Shared helpers first.
 
-.summarise_values <- function(tbl, vars, setup) {
+# ENT = distinct enterprises (enterprise_id), TRDR = distinct traders, i.e. legal units (legalunit_id),
+# only where the Matrix lists the indicator TRDR (B11)
+.summarise_values <- function(tbl, vars, setup, trdr = FALSE) {
   cells <- tbl |>
     dplyr::group_by(dplyr::across(dplyr::all_of(vars))) |>
-    dplyr::summarise(ENT = dplyr::n_distinct(.data$entid),
+    dplyr::summarise(ENT = dplyr::n_distinct(.data$enterprise_id),
+                     TRDR = if (trdr) dplyr::n_distinct(.data$legalunit_id) else NA_integer_,
                      STAT_VAL = sum(.data$STAT_VAL), .groups = "drop") |> .chr_codes()
+  if (!trdr) cells$TRDR <- NULL
+  else if (any(cells$TRDR < cells$ENT))
+    warning(sum(cells$TRDR < cells$ENT), " cell(s) have fewer traders (TRDR) than enterprises (ENT), which is suspicious: ",
+            "please check legalunit_id and enterprise_id.", call. = FALSE)
   # CONF_STATUS, OBS_STATUS and EMBARGO_TIME: independent rules given to build_breakdowns()
   r <- setup$rules
   conf <- .rule_values(r$conf_status, cells, "conf_status")
@@ -59,8 +66,8 @@
 
 .reshape_values <- function(tbl, setup) {
   tbl |>
-    tidyr::pivot_longer(c("ENT", "STAT_VAL"), names_to = "INDICATOR", values_to = "OBS_VALUE") |>
-    dplyr::mutate(UNIT_MEASURE = dplyr::if_else(.data$INDICATOR == "ENT", "PN", setup$currency))
+    tidyr::pivot_longer(dplyr::any_of(c("ENT", "TRDR", "STAT_VAL")), names_to = "INDICATOR", values_to = "OBS_VALUE") |>
+    dplyr::mutate(UNIT_MEASURE = dplyr::if_else(.data$INDICATOR %in% c("ENT", "TRDR"), "PN", setup$currency))
 }
 
 .add_fixed <- function(tbl, setup, id) {
@@ -103,7 +110,8 @@
 # and check that all codes produced exist in the Matrix for this breakdown.
 .finish <- function(tbl, setup, id, vars) {
   if (.cp_varies(setup, id)) vars <- union(vars, "COUNTERPART_AREA")
-  out <- tbl |> .summarise_values(vars, setup) |> .reshape_values(setup)
+  out <- tbl |> .summarise_values(vars, setup, trdr = "TRDR" %in% .indicators(setup, id)) |>
+    .reshape_values(setup)
   out <- out[out$INDICATOR %in% .indicators(setup, id), ]
   out <- .add_fixed(out, setup, id)
   out <- .order_columns(out, setup)
@@ -175,7 +183,7 @@
 .tec_B5 <- function(b, setup) {
   n <- .partner_counts(b, setup)
   x <- b |> .activity(setup, "B5") |> .cp(setup, "B5")
-  by <- c("entid", "FLOW")
+  by <- c("enterprise_id", "FLOW")
   if ("COUNTERPART_AREA" %in% names(x)) by <- c(by, "COUNTERPART_AREA") else n <- n[n$COUNTERPART_AREA == "W1", ]
   n$NUMBER_PARTNERS <- .code_factor(n$NUMBER_PARTNERS, "NUMBER_PARTNERS", setup)
   n$COUNTERPART_AREA <- .code_factor(n$COUNTERPART_AREA, "COUNTERPART_AREA", setup)
@@ -191,7 +199,7 @@
   names(n_top) <- c(tops[tops != "_T"], "_T")
   x <- .activity(b, setup, "B6") |> .cp(setup, "B6")
   ranked <- x |>
-    dplyr::group_by(dplyr::across(dplyr::any_of("COUNTERPART_AREA")), .data$ACTIVITY, .data$FLOW, .data$entid) |>
+    dplyr::group_by(dplyr::across(dplyr::any_of("COUNTERPART_AREA")), .data$ACTIVITY, .data$FLOW, .data$enterprise_id) |>
     dplyr::summarise(STAT_VAL = sum(.data$STAT_VAL), .groups = "drop") |>
     dplyr::group_by(dplyr::across(dplyr::any_of("COUNTERPART_AREA")), .data$ACTIVITY, .data$FLOW) |>
     dplyr::arrange(dplyr::desc(.data$STAT_VAL), .by_group = TRUE) |>
@@ -232,23 +240,31 @@
     .finish(setup, "B10", c("FLOW", "ACTIVITY", "PRODUCT"))
 }
 
+# Missing ids allowed by check_base_table() are filled so that nothing downstream sees an NA:
+# PI and NRT are counted as traders only, so their enterprise is set to their legal unit; unknown traders
+# (_U) are only summed in B11, so they all get one placeholder.
+.fill_ids <- function(base) {
+  tp <- base$TRADE_POPULATION
+  i <- tp %in% c("PI", "NRT")
+  base$enterprise_id[i] <- base$legalunit_id[i]
+  u <- tp %in% "_U"
+  base$legalunit_id[u] <- "UNKNOWN"; base$enterprise_id[u] <- "UNKNOWN"
+  base
+}
+
 # B11: TRADE_POPULATION ----------------------------------------------------------
+# ENT counts the distinct `enterprise_id` and TRDR the distinct `legalunit_id` (traders are legal units).
 # Private individuals, non-resident traders and unknown traders must carry pseudo ids with a
-# suffix specific to each individual trader, so the number of distinct `entid` is their number
-# of traders.
+# suffix specific to each individual trader in both columns.
 .tec_B11 <- function(base_all, setup) {
   base_all <- .cp(base_all, setup, "B11")
-  keep_cols <- c("FLOW", "TRADE_POPULATION", "entid", "STAT_VAL", "COUNTERPART_AREA")
+  keep_cols <- c("FLOW", "TRADE_POPULATION", "legalunit_id", "enterprise_id", "STAT_VAL", "COUNTERPART_AREA")
   x <- base_all |> dplyr::select(dplyr::any_of(keep_cols))
   brm <- base_all |> dplyr::filter(.data$is_BRM) |>
     dplyr::select(dplyr::any_of(keep_cols)) |> .set_code("TRADE_POPULATION", "BRM")
   x <- dplyr::bind_rows(x, .set_code(x, "TRADE_POPULATION", "_T"), brm)
   x <- dplyr::bind_rows(x, .set_code(x, "FLOW", "_T"))
   out <- .finish(x, setup, "B11", c("FLOW", "TRADE_POPULATION"))
-  # number of traders (TRDR) = number of distinct `entid`, if the Matrix lists TRDR for B11
-  if ("TRDR" %in% .indicators(setup, "B11"))
-    out <- dplyr::bind_rows(out, out |> dplyr::filter(.data$INDICATOR == "ENT") |>
-                              dplyr::mutate(INDICATOR = "TRDR"))
   # only the populations to be provided for each indicator (manual)
   ok <- mapply(function(tp, ind) is.null(.b11_populations[[ind]]) || tp %in% .b11_populations[[ind]],
                out$TRADE_POPULATION, out$INDICATOR)
@@ -260,7 +276,7 @@
 #' The attributes of the observations are set per cell by three rules, which are national
 #' choices and independent of each other: `conf_status`, `obs_status` and `embargo_time`. Each is
 #' a function that receives the table of cells (all dimensions of the breakdown plus `ENT`
-#' and `STAT_VAL`, before the indicators are put in long format) and returns one value per row
+#' and `STAT_VAL`, and `TRDR` in B11, before the indicators are put in long format) and returns one value per row
 #' (or a single value). The indicators of a cell with identical
 #' dimensions (ENT, STAT_VAL, TRDR) are a pair: they always get the same attributes. Different
 #' attributes for the indicators of one cell are not possible.
@@ -281,7 +297,7 @@ build_breakdowns <- function(base, setup, ids = 1:11, conf_status = function(cel
                              obs_status = function(cells) "A", embargo_time = function(cells) NA_character_) {
   rules <- list(conf_status = conf_status, obs_status = obs_status, embargo_time = embargo_time)
   for (r in names(rules)) if (!is.function(rules[[r]])) stop("`", r, "` must be a function.", call. = FALSE)
-  base <- check_base_table(base, setup)
+  base <- .fill_ids(check_base_table(base, setup))
   setup$rules <- rules
   # inside the package the coded columns are factors with the order of the Matrix
   for (cn in intersect(names(.concept_of), names(base)))

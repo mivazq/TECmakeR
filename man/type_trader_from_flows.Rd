@@ -4,10 +4,11 @@
 \alias{type_trader_from_flows}
 \title{TYPE_TRADER from the flows an enterprise has}
 \usage{
-type_trader_from_flows(entid, flow)
+type_trader_from_flows(enterprise_id, flow)
 }
 \arguments{
-\item{entid}{enterprise id vector (one element per row of trade data).}
+\item{enterprise_id}{enterprise id vector (one element per row of trade data). The type of trader
+is a characteristic of the enterprise. Missing ids (e.g. of private individuals) give `_U`, with a warning.}
 
 \item{flow}{"M"/"X" vector of the same length.}
 }

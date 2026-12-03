@@ -18,7 +18,7 @@ test_that("a trade counts for the partner, its area, B00 / D0 and W1, without du
 })
 
 test_that("number of partners by enterprise, flow and counterpart", {
-  b <- data.frame(entid = "1", FLOW = "X",
+  b <- data.frame(enterprise_id = "1", FLOW = "X",
                   country_isoalpha2 = c("DE", "GP", "FR", "QR", "QV", "US", "QW", "QS"), stringsAsFactors = FALSE)
   n <- .partner_counts(b, list(year = 2025))
   cls <- function(cp) n$NUMBER_PARTNERS[n$COUNTERPART_AREA == cp]

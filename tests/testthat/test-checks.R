@@ -8,7 +8,7 @@ codes <- list(
   FLOW = data.frame(code = c("M", "X", "_T"), B1 = TRUE),
   PRODUCT = data.frame(code = c("P", "_U", "_T"), B1 = TRUE))
 setup <- list(codes = codes, year = 2025)
-mk <- function() data.frame(entid = "1", activity_3d = "C101", NUMBER_EMPL = "ELT10", TYPE_CONTROL = "D",
+mk <- function() data.frame(legalunit_id = "1", enterprise_id = "1", activity_3d = "C101", NUMBER_EMPL = "ELT10", TYPE_CONTROL = "D",
   EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", TRADE_POPULATION = "BR",
   is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE",
   PRODUCT = "P", STAT_VAL = 5, stringsAsFactors = FALSE)
@@ -44,4 +44,20 @@ test_that("partner codes must be in the table and assigned", {
   b$country_isoalpha2 <- "QQ"
   expect_error(check_base_table(b, setup), "QQ to QR or QS")
   b$country_isoalpha2 <- "QR"; expect_no_error(check_base_table(b, setup))
+})
+test_that("a legal unit belongs to exactly one enterprise; the two ids may be identical", {
+  b <- rbind(mk(), transform(mk(), enterprise_id = "2"))
+  expect_error(check_base_table(b, setup), "legalunit_id: 1 legal unit\\(s\\) belong to more than one enterprise_id")
+  b <- rbind(mk(), transform(mk(), legalunit_id = "2"))                        # two legal units, one enterprise
+  expect_no_error(check_base_table(b, setup))
+})
+test_that("ids may be missing only where B11 does not count them", {
+  pi <- transform(mk(), TRADE_POPULATION = "PI", enterprise_id = NA_character_)
+  expect_no_error(check_base_table(pi, setup))                                  # PI/NRT: no enterprise
+  expect_error(check_base_table(transform(pi, legalunit_id = NA_character_), setup),
+               "legalunit_id \\(1\\).*only where it is _U")                   # but a legal unit
+  u <- transform(mk(), TRADE_POPULATION = "_U", enterprise_id = NA_character_, legalunit_id = NA_character_)
+  expect_no_error(check_base_table(u, setup))                                   # _U: no ids at all
+  expect_error(check_base_table(transform(mk(), enterprise_id = NA_character_), setup),
+               "enterprise_id \\(1\\).*PI, NRT or _U")                         # BR needs both
 })

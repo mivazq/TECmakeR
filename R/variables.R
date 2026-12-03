@@ -54,14 +54,17 @@ exports_intensity_from_values <- function(exports, turnover) {
 }
 
 #' TYPE_TRADER from the flows an enterprise has
-#' @param entid enterprise id vector (one element per row of trade data).
+#' @param enterprise_id enterprise id vector (one element per row of trade data). The type of trader
+#'   is a characteristic of the enterprise. Missing ids (e.g. of private individuals) give `_U`, with a warning.
 #' @param flow "M"/"X" vector of the same length.
 #' @return character vector: "TWT" if the enterprise both imports and exports,
 #'   otherwise "OWT".
 #' @export
-type_trader_from_flows <- function(entid, flow) {
-  both <- intersect(entid[flow == "X"], entid[flow == "M"])
-  ifelse(entid %in% both, "TWT", "OWT")
+type_trader_from_flows <- function(enterprise_id, flow) {
+  both <- intersect(enterprise_id[flow == "X"], enterprise_id[flow == "M"])
+  out <- ifelse(enterprise_id %in% both, "TWT", "OWT")
+  out[is.na(enterprise_id)] <- NA_character_
+  .na_to_u(out, "TYPE_TRADER")
 }
 
 #' TRADE_POPULATION and is_BRM

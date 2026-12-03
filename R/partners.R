@@ -73,13 +73,13 @@
 .partner_counts <- function(tbl, setup) {
   tab <- .partner_table(setup$year)
   i <- match(as.character(tbl$country_isoalpha2), tab$iso_alpha2)
-  p <- unique(data.frame(entid = tbl$entid, FLOW = tbl$FLOW, geonom = tab$geonom_code[i],
+  p <- unique(data.frame(enterprise_id = tbl$enterprise_id, FLOW = tbl$FLOW, geonom = tab$geonom_code[i],
                          COUNTERPART_AREA = tab$eco[i]))
   n <- dplyr::bind_rows(
-    p |> dplyr::summarise(n = dplyr::n_distinct(.data$geonom), .by = c("entid", "FLOW")) |>
+    p |> dplyr::summarise(n = dplyr::n_distinct(.data$geonom), .by = c("enterprise_id", "FLOW")) |>
       dplyr::mutate(COUNTERPART_AREA = "W1"),
-    p |> dplyr::summarise(n = dplyr::n_distinct(.data$geonom), .by = c("entid", "FLOW", "COUNTERPART_AREA")))
+    p |> dplyr::summarise(n = dplyr::n_distinct(.data$geonom), .by = c("enterprise_id", "FLOW", "COUNTERPART_AREA")))
   n$NUMBER_PARTNERS <- .classify(n$n, c(1, 2, 3, 6, 10, 15, 20, Inf),
                                  c("P1", "P2", "P3T5", "P6T9", "P10T14", "P15T19", "PGE20"), "NUMBER_PARTNERS")
-  n[c("entid", "FLOW", "COUNTERPART_AREA", "NUMBER_PARTNERS")]
+  n[c("enterprise_id", "FLOW", "COUNTERPART_AREA", "NUMBER_PARTNERS")]
 }

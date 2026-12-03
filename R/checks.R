@@ -1,6 +1,6 @@
 # Strict check of the base table ----------------------------------------------
 
-.base_cols <- c("entid", "activity_3d", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
+.base_cols <- c("legalunit_id", "enterprise_id", "activity_3d", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
                 "TYPE_TRADER", "TRADE_POPULATION", "is_BRM", "FLOW",
                 "country_isoalpha2", "PRODUCT", "STAT_VAL")
 .concept_of <- c(NUMBER_EMPL = "NUMBER_EMPL", TYPE_CONTROL = "TYPE_CONTROL",
@@ -15,10 +15,13 @@
 
 #' Check the base table
 #'
-#' Strict contract: all columns present with exactly the Eurostat names, final
+#' Strict contract: all columns present with exactly the names of the package, final
 #' Eurostat codes only (every coded column is checked against the Matrix), `activity_3d` = section letter + 3 digits (or `_U`) valid
-#' for the NACE revision of `year`. Nothing is modified: missing values anywhere are an error
-#' (the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`).
+#' for the NACE revision of `year`. Nothing is modified: missing values are an error
+#' (the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`),
+#' except `enterprise_id` for the trade populations `PI`, `NRT` and `_U`, and `legalunit_id` for `_U`.
+#' `legalunit_id` (the traders, counted as `TRDR`) and `enterprise_id` (counted as `ENT`) may be identical,
+#' but a legal unit must belong to exactly one enterprise.
 #' The partner (`country_isoalpha2`) must be a code of the table of partner countries of the package,
 #' otherwise the package stops (see `data-raw/counterpart_areas.csv`).
 #' `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
@@ -33,9 +36,20 @@ check_base_table <- function(base, setup) {
   if (length(miss)) stop("Base table lacks column(s): ", toString(miss), call. = FALSE)
   base <- as.data.frame(base)
 
+  # the ids are not needed where B11 does not count them: no enterprise for private individuals (PI)
+  # and non-resident traders (NRT), neither enterprise nor legal unit for unknown traders (_U)
+  for (v in c("legalunit_id", "enterprise_id"))
+    if (is.logical(base[[v]]) && all(is.na(base[[v]]))) base[[v]] <- NA_character_
+  no_ent <- base$TRADE_POPULATION %in% c("PI", "NRT", "_U")
+  no_lu <- base$TRADE_POPULATION %in% "_U"
   n_na <- vapply(base[.base_cols], function(x) sum(is.na(x)), integer(1))
+  n_na[["enterprise_id"]] <- sum(is.na(base$enterprise_id) & !no_ent)
+  n_na[["legalunit_id"]] <- sum(is.na(base$legalunit_id) & !no_lu)
   if (any(n_na > 0)) stop("Missing values are not allowed (use '_U' where a code is unknown): ",
-                          toString(sprintf("%s (%d)", names(n_na)[n_na > 0], n_na[n_na > 0])), call. = FALSE)
+                          toString(sprintf("%s (%d)", names(n_na)[n_na > 0], n_na[n_na > 0])),
+                          if (any(n_na[c("legalunit_id", "enterprise_id")] > 0))
+                            ". enterprise_id may only be missing where TRADE_POPULATION is PI, NRT or _U, legalunit_id only where it is _U",
+                          call. = FALSE)
   if (!is.numeric(base$STAT_VAL)) stop("STAT_VAL must be numeric.", call. = FALSE)
   bad <- base$STAT_VAL <= 0 | base$STAT_VAL != round(base$STAT_VAL)
   if (any(bad)) stop("STAT_VAL: ", sum(bad), " value(s) are not positive integers. Only positive integers (no ",
@@ -47,6 +61,13 @@ check_base_table <- function(base, setup) {
     if (is.factor(base[[v]])) base[[v]] <- as.character(base[[v]])
     if (!is.character(base[[v]])) stop(v, " must be character, got ", class(base[[v]])[1], call. = FALSE)
   }
+
+  # a legal unit (trader) belongs to one enterprise
+  lu <- unique(base[!is.na(base$legalunit_id) & !is.na(base$enterprise_id), c("legalunit_id", "enterprise_id")])
+  multi <- unique(lu$legalunit_id[duplicated(lu$legalunit_id)])
+  if (length(multi)) stop(sprintf(
+    "legalunit_id: %d legal unit(s) belong to more than one enterprise_id, e.g. %s. A legal unit belongs to exactly one enterprise.",
+    length(multi), toString(utils::head(multi, 5))), call. = FALSE)
 
   # code validity against the Matrix
   # (rows outside the BR population only feed B11, where `_U` is a possible value)

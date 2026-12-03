@@ -23,7 +23,7 @@ test_that("the indicators of a breakdown come from the INDICATOR sheet of the Ma
     rules = list(conf_status = function(cells) "F", obs_status = function(cells) "A", embargo_time = function(cells) NA_character_),
     column_order = c("TABLE_IDENTIFIER", "FREQ", "COUNTERPART_AREA", "FLOW", "INDICATOR", "OBS_VALUE", "UNIT_MEASURE",
                      "OBS_STATUS", "CONF_STATUS", "EMBARGO_TIME"))
-  tbl <- data.frame(FLOW = c("M", "X"), entid = 1:2, STAT_VAL = c(10, 20))
+  tbl <- data.frame(FLOW = c("M", "X"), enterprise_id = 1:2, STAT_VAL = c(10, 20))
   expect_equal(unique(TECmakeR:::.finish(tbl, setup, "Bx", "FLOW")$INDICATOR), "STAT_VAL")
   expect_equal(sort(unique(TECmakeR:::.finish(tbl, setup, "By", "FLOW")$INDICATOR)), c("ENT", "STAT_VAL"))
 })
