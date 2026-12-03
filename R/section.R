@@ -12,7 +12,7 @@
 #' @param classification `"nace"` or `"cpa"`.
 #' @param setup a [tec_setup()] object (its year gives the version).
 #' @return character vector: section letter + digits. `_U` stays `_U`; `NA` becomes `_U` with a
-#'   warning stating how many were set (`ACTIVITY_3D` for NACE, `PRODUCT` for CPA).
+#'   warning stating how many were set (`activity_3d` for NACE, `PRODUCT` for CPA).
 #' @export
 add_section_letter <- function(code, classification = c("nace", "cpa"), setup) {
   classification <- match.arg(classification)
@@ -22,7 +22,7 @@ add_section_letter <- function(code, classification = c("nace", "cpa"), setup) {
   out[keep_u] <- "_U"
   todo <- !is.na(code) & !keep_u
   out[todo] <- .section_letter(code[todo], classification, setup)
-  .na_to_u(out, if (classification == "nace") "ACTIVITY_3D" else "PRODUCT")
+  .na_to_u(out, if (classification == "nace") "activity_3d" else "PRODUCT")
 }
 
 # Section letter + digits of valid (non-missing, not "_U") codes

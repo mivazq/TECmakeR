@@ -14,6 +14,6 @@ test_that("section letters follow the version of the year; codes with a letter a
 
 test_that("_U is kept and NA becomes _U with a warning", {
   expect_warning(r <- add_section_letter(c("46", "_U", NA, NA), "nace", setup(2025)),
-                 "ACTIVITY_3D: 2 missing value\\(s\\) set to '_U'")
+                 "activity_3d: 2 missing value\\(s\\) set to '_U'")
   expect_equal(r, c("G46", "_U", "_U", "_U"))
 })

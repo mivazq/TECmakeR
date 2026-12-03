@@ -43,7 +43,7 @@ The rows of every dataset are generated from the Matrix (all combinations of the
 ## Base table contract
 
 One row per enterprise x flow x country x product, with the value `STAT_VAL` (strictly positive integers in base units), and exactly these columns (final Eurostat codes):
-`entid, ACTIVITY_3D (section letter + 3 digits, or _U), NUMBER_EMPL, TYPE_CONTROL,
+`entid, activity_3d (section letter + 3 digits, or _U), NUMBER_EMPL, TYPE_CONTROL,
 EXPORTS_INTENSITY, TYPE_TRADER, TRADE_POPULATION, is_BRM, FLOW,
 country_isoalpha2 (partner), PRODUCT, STAT_VAL`.
 
@@ -56,7 +56,7 @@ country_isoalpha2 (partner), PRODUCT, STAT_VAL`.
 * The partner `country_isoalpha2` must be a code of the table of partner countries of the package (`data-raw/counterpart_areas.csv`, from the Eurostat geonomenclature): the 249 officially assigned ISO 3166-1 alpha-2 codes, the reserved `IC` (Canary Islands, counted with Spain) and `UK` (counted as `GB`), `EL` (Greece, counted as `GR`), the user-defined codes `XC`, `XI`, `XK`, `XL`, `XS`, `XU`, and the special codes `QP`, `QR`, `QS`, `QV`, `QW`, `QY` and `QZ`. The package stops on any other code, because every trade must be assigned to a recognised country (there is no `_U` for COUNTERPART_AREA): double-check your codes, and contact the package maintainer if you suspect a mistake in the table. Territories without a code of their own count with their country (`GP` with `FR`). The codes `QQ`, `QU`, `QX` and `EA` also stop the package: the institute has to allocate this trade to the most relevant partner area before, recoding `QQ` to `QR` (intra-EU) or `QS` (extra-EU), `QU` to `QV` or `QW`, `QX` to `QY` or `QZ`, and `EA` (Ceuta and Melilla) to `XC` or `XL`.
 * The package derives the regional area of the partner, intra-EU (`B00`) or extra-EU (`D0`) and `W1` from the partner, so they are not part of the base table (see "Partner countries" below).
 * `NUMBER_PARTNERS` is not part of the base table either: the package counts the distinct partners of each enterprise by flow and by counterpart (`W1`, `B00` and `D0`; EFTA&CC countries only `W1`), following the compilers' manual (unknown partners of intra-EU trade count as one partner, those of extra-EU trade as another).
-* ACTIVITY_3D must be valid for the NACE revision of the year (Rev. 2 up to 2024, Rev. 2.1 from 2025).
+* activity_3d must be valid for the NACE revision of the year (Rev. 2 up to 2024, Rev. 2.1 from 2025).
 * PRODUCT must be valid for the CPA version of the year (CPA 2.1 up to 2024, CPA 2.2 from 2025).
 * `tec_setup()` stops if the Matrix is not the one of the year: it reads the NACE revision and the CPA version from the Overview sheet and compares them with the year.
 * Helpers to create the variables from raw data: `number_empl_from_employees()`,
@@ -97,7 +97,7 @@ R code (`R/`):
 * `countries.R`: reporter info (reporting group MS or EFTA&CC, currency) and the table of reporting countries.
 * `matrix.R`: reads the Eurostat Matrix workbook (allowed codes, layout) and checks its countries and currencies against the internal tables.
 * `variables.R`: derived variables (class bands, type trader, trade population BR/PI/NCL, `is_BRM`).
-* `section.R`: `add_section_letter()`, the section letter of NACE and CPA codes (shared by `ACTIVITY_3D` and `product_from_cpa()`).
+* `section.R`: `add_section_letter()`, the section letter of NACE and CPA codes (shared by `activity_3d` and `product_from_cpa()`).
 * `nace.R`: NACE structure and the list of valid groups.
 * `cpa.R`: `product_from_cpa()`, from CPA division to the PRODUCT code of the Matrix.
 * `activity.R`: activity aggregates and mapping (3-digit up to the aggregates).

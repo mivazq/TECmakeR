@@ -18,14 +18,14 @@
   comp
 }
 
-# Map ACTIVITY_3D values to the ACTIVITY codes of a breakdown
+# Map activity_3d values to the ACTIVITY codes of a breakdown
 .activity_map <- function(activity_3d, codes_used, aggregates) {
   u <- unique(activity_3d)
   res <- lapply(u, function(x) {
     sec <- substr(x, 1, 1)
     agg <- names(aggregates)[vapply(aggregates, function(s) sec %in% s, logical(1))]
     cand <- if (x == "_U") c("_U", "_T") else c(x, substr(x, 1, 3), sec, agg, "_T")
-    data.frame(ACTIVITY_3D = x, ACTIVITY = unique(intersect(cand, codes_used)),
+    data.frame(activity_3d = x, ACTIVITY = unique(intersect(cand, codes_used)),
                stringsAsFactors = FALSE)
   })
   do.call(rbind, res)
@@ -33,6 +33,6 @@
 
 # Expand a trade table to the ACTIVITY codes of a breakdown
 .expand_activity <- function(tbl, codes_used, aggregates) {
-  map <- .activity_map(tbl$ACTIVITY_3D, codes_used, aggregates)
-  dplyr::inner_join(tbl, map, by = "ACTIVITY_3D", relationship = "many-to-many")
+  map <- .activity_map(tbl$activity_3d, codes_used, aggregates)
+  dplyr::inner_join(tbl, map, by = "activity_3d", relationship = "many-to-many")
 }

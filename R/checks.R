@@ -1,6 +1,6 @@
 # Strict check of the base table ----------------------------------------------
 
-.base_cols <- c("entid", "ACTIVITY_3D", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
+.base_cols <- c("entid", "activity_3d", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
                 "TYPE_TRADER", "TRADE_POPULATION", "is_BRM", "FLOW",
                 "country_isoalpha2", "PRODUCT", "STAT_VAL")
 .concept_of <- c(NUMBER_EMPL = "NUMBER_EMPL", TYPE_CONTROL = "TYPE_CONTROL",
@@ -16,7 +16,7 @@
 #' Check the base table
 #'
 #' Strict contract: all columns present with exactly the Eurostat names, final
-#' Eurostat codes only (every coded column is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
+#' Eurostat codes only (every coded column is checked against the Matrix), `activity_3d` = section letter + 3 digits (or `_U`) valid
 #' for the NACE revision of `year`. Nothing is modified: missing values anywhere are an error
 #' (the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`).
 #' The partner (`country_isoalpha2`) must be a code of the table of partner countries of the package,
@@ -64,20 +64,20 @@ check_base_table <- function(base, setup) {
 
   .check_partners(base$country_isoalpha2)
 
-  # ACTIVITY_3D format and NACE validity
+  # activity_3d format and NACE validity
   rev <- .nace_revision_for_year(year)
-  act <- unique(base$ACTIVITY_3D)
+  act <- unique(base$activity_3d)
   fmt_bad <- act[act != "_U" & !grepl("^[A-Z][0-9]{3}$", act)]
-  if (length(fmt_bad)) stop("ACTIVITY_3D must be section letter + 3 digits or '_U'; offending: ",
+  if (length(fmt_bad)) stop("activity_3d must be section letter + 3 digits or '_U'; offending: ",
                             toString(utils::head(fmt_bad, 10)), call. = FALSE)
   act_codes <- unique(codes$ACTIVITY$code)
   uncovered <- act[act != "_U" & !(act %in% act_codes | substr(act, 1, 3) %in% act_codes)]
   if (length(uncovered)) stop(sprintf(
-    "ACTIVITY_3D: %d code(s) not valid in NACE Rev. %s of the year %s (codes of the Matrix), e.g. %s. Check the NACE revision of your data.",
+    "activity_3d: %d code(s) not valid in NACE Rev. %s of the year %s (codes of the Matrix), e.g. %s. Check the NACE revision of your data.",
     length(uncovered), rev, year, toString(utils::head(uncovered, 10))), call. = FALSE)
   bad <- setdiff(act[act != "_U"], .nace_groups(rev))
   if (length(bad)) stop(sprintf(
-    "ACTIVITY_3D: %d code(s) not valid in NACE Rev. %s (year %s), e.g. %s. Check the NACE revision of your register data.",
+    "activity_3d: %d code(s) not valid in NACE Rev. %s (year %s), e.g. %s. Check the NACE revision of your register data.",
     length(bad), rev, year, toString(utils::head(bad, 10))), call. = FALSE)
 
   invisible(base)

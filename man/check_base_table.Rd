@@ -16,7 +16,7 @@ the base table (factors converted to character), invisibly.
 }
 \description{
 Strict contract: all columns present with exactly the Eurostat names, final
-Eurostat codes only (every coded column is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
+Eurostat codes only (every coded column is checked against the Matrix), `activity_3d` = section letter + 3 digits (or `_U`) valid
 for the NACE revision of `year`. Nothing is modified: missing values anywhere are an error
 (the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`).
 The partner (`country_isoalpha2`) must be a code of the table of partner countries of the package,

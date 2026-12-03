@@ -17,7 +17,7 @@ of the year, or a letter that does not belong to the code, are an error.}
 }
 \value{
 character vector: section letter + digits. `_U` stays `_U`; `NA` becomes `_U` with a
-  warning stating how many were set (`ACTIVITY_3D` for NACE, `PRODUCT` for CPA).
+  warning stating how many were set (`activity_3d` for NACE, `PRODUCT` for CPA).
 }
 \description{
 Gives the code with its section letter, e.g. `"461"` becomes `"G461"` (NACE group) and
