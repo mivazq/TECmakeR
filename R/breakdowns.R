@@ -138,16 +138,13 @@
 
 .cp <- function(tbl, setup, id) if (.cp_varies(setup, id)) .counterpart(tbl, setup, id) else tbl
 
-# Counterpart expansion: single countries, geographic and economic areas are
-# taken from the three columns of the base table wherever the code occurs, plus W1
+# Counterpart expansion: every trade counts for its partner, the regional area of the partner
+# (B3, B4), intra-EU (B00) or extra-EU (D0) and W1, as far as the code is in the Matrix
 .counterpart <- function(tbl, setup, id) {
-  stopifnot("Counterpart columns missing" = all(c("country_isoalpha2", "geo_area", "eco_area") %in% names(tbl)))
-  cp <- .matrix_codes(setup$codes, "COUNTERPART_AREA", id)
-  parts <- lapply(c("country_isoalpha2", "geo_area", "eco_area"), function(col)
-    tbl[tbl[[col]] %in% cp, , drop = FALSE] |> dplyr::mutate(COUNTERPART_AREA = .data[[col]]))
-  out <- dplyr::bind_rows(c(parts, list(dplyr::mutate(tbl, COUNTERPART_AREA = "W1"))))
-  out$COUNTERPART_AREA <- .code_factor(out$COUNTERPART_AREA, "COUNTERPART_AREA", setup)
-  out
+  map <- .partner_codes(setup$year)
+  map <- map[map$COUNTERPART_AREA %in% .matrix_codes(setup$codes, "COUNTERPART_AREA", id), ]
+  map$COUNTERPART_AREA <- .code_factor(map$COUNTERPART_AREA, "COUNTERPART_AREA", setup)
+  dplyr::inner_join(tbl, map, by = "country_isoalpha2", relationship = "many-to-many")
 }
 
 # B1: ACTIVITY -------------------------------------------------------------------
@@ -174,8 +171,16 @@
 }
 
 # B5: ACTIVITY x NUMBER_PARTNERS -------------------------------------------------
+# NUMBER_PARTNERS is created here: by enterprise, flow and counterpart (EFTA&CC countries: W1 only)
 .tec_B5 <- function(b, setup) {
-  b |> .activity(setup, "B5") |> .cp(setup, "B5") |> .with_total("NUMBER_PARTNERS") |>
+  n <- .partner_counts(b, setup)
+  x <- b |> .activity(setup, "B5") |> .cp(setup, "B5")
+  by <- c("entid", "FLOW")
+  if ("COUNTERPART_AREA" %in% names(x)) by <- c(by, "COUNTERPART_AREA") else n <- n[n$COUNTERPART_AREA == "W1", ]
+  n$NUMBER_PARTNERS <- .code_factor(n$NUMBER_PARTNERS, "NUMBER_PARTNERS", setup)
+  n$COUNTERPART_AREA <- .code_factor(n$COUNTERPART_AREA, "COUNTERPART_AREA", setup)
+  x |> dplyr::left_join(n[c(by, "NUMBER_PARTNERS")], by = by, relationship = "many-to-one") |>
+    .with_total("NUMBER_PARTNERS") |>
     .finish(setup, "B5", c("FLOW", "ACTIVITY", "NUMBER_PARTNERS"))
 }
 

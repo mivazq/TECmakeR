@@ -4,14 +4,13 @@ codes <- list(
   TYPE_CONTROL = data.frame(code = c("D", "F", "_U", "_T"), B1 = TRUE),
   EXPORTS_INTENSITY = data.frame(code = c("PC0", "_U", "_T"), B1 = TRUE),
   TYPE_TRADER = data.frame(code = c("TWT", "OWT", "_U", "_T"), B1 = TRUE),
-  NUMBER_PARTNERS = data.frame(code = c("P1", "_U", "_T"), B1 = TRUE),
   TRADE_POPULATION = data.frame(code = c("BR", "PI", "_T"), B1 = TRUE),
   FLOW = data.frame(code = c("M", "X", "_T"), B1 = TRUE),
   PRODUCT = data.frame(code = c("P", "_U", "_T"), B1 = TRUE))
 setup <- list(codes = codes, year = 2025)
 mk <- function() data.frame(entid = "1", ACTIVITY_3D = "C101", NUMBER_EMPL = "ELT10", TYPE_CONTROL = "D",
-  EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", NUMBER_PARTNERS = "P1", TRADE_POPULATION = "BR",
-  is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE", geo_area = "A", eco_area = "B",
+  EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", TRADE_POPULATION = "BR",
+  is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE",
   PRODUCT = "P", STAT_VAL = 5, stringsAsFactors = FALSE)
 test_that("missing values are an error, nothing is modified", {
   b <- mk(); b$NUMBER_EMPL <- NA_character_
@@ -37,4 +36,12 @@ test_that("no breakdown is built from a base table that fails the check", {
   b <- mk(); b$PRODUCT <- "ZZ"
   expect_error(build_breakdowns(b, setup), "not valid in the CPA version")
   expect_error(build_breakdowns(mk()[, -1], setup), "lacks column")
+})
+
+test_that("partner codes must be in the table and assigned", {
+  b <- mk(); b$country_isoalpha2 <- "ZZ"
+  expect_error(check_base_table(b, setup), "not in the table of partner countries.*maintainer")
+  b$country_isoalpha2 <- "QQ"
+  expect_error(check_base_table(b, setup), "QQ to QR or QS")
+  b$country_isoalpha2 <- "QR"; expect_no_error(check_base_table(b, setup))
 })

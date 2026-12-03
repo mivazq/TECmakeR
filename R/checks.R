@@ -1,11 +1,11 @@
 # Strict check of the base table ----------------------------------------------
 
 .base_cols <- c("entid", "ACTIVITY_3D", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY",
-                "TYPE_TRADER", "NUMBER_PARTNERS", "TRADE_POPULATION", "is_BRM", "FLOW",
-                "country_isoalpha2", "geo_area", "eco_area", "PRODUCT", "STAT_VAL")
+                "TYPE_TRADER", "TRADE_POPULATION", "is_BRM", "FLOW",
+                "country_isoalpha2", "PRODUCT", "STAT_VAL")
 .concept_of <- c(NUMBER_EMPL = "NUMBER_EMPL", TYPE_CONTROL = "TYPE_CONTROL",
                  EXPORTS_INTENSITY = "EXPORTS_INTENSITY", TYPE_TRADER = "TYPE_TRADER",
-                 NUMBER_PARTNERS = "NUMBER_PARTNERS", TRADE_POPULATION = "TRADE_POPULATION",
+                 TRADE_POPULATION = "TRADE_POPULATION",
                  FLOW = "FLOW", PRODUCT = "PRODUCT")
 
 # NACE revision valid for a reference year (2.1 from 2025, otherwise 2)
@@ -19,6 +19,8 @@
 #' Eurostat codes only (every coded column is checked against the Matrix), `ACTIVITY_3D` = section letter + 3 digits (or `_U`) valid
 #' for the NACE revision of `year`. Nothing is modified: missing values anywhere are an error
 #' (the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`).
+#' The partner (`country_isoalpha2`) must be a code of the table of partner countries of the package,
+#' otherwise the package stops (see `data-raw/counterpart_areas.csv`).
 #' `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
 #' in base units (e.g. USD, not millions of USD): the datasets are reported without decimals.
 #' @param base base table (data frame).
@@ -59,6 +61,8 @@ check_base_table <- function(base, setup) {
       length(bad), year, toString(utils::head(bad, 10))), call. = FALSE)
     if (length(bad)) stop(v, ": code(s) not in the Matrix: ", toString(bad), call. = FALSE)
   }
+
+  .check_partners(base$country_isoalpha2)
 
   # ACTIVITY_3D format and NACE validity
   rev <- .nace_revision_for_year(year)

@@ -20,6 +20,7 @@ tec_setup <- function(matrix_path, year, sending_country) {
   codes <- .read_matrix_codes(matrix_path)
   .check_currencies(matrix_path)
   .check_countries(matrix_path)
+  .check_counterpart_codes(codes)
   .check_matrix_year(matrix_path, year)
   structure(list(
     year = as.integer(year), sending_country = sending_country,

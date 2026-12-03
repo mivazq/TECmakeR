@@ -29,14 +29,6 @@ number_empl_from_employees <- function(employees) {
   .classify(employees, c(1, 10, 50, 250, Inf), c("ELT10", "E10T49", "E50T249", "EGE250"), "NUMBER_EMPL")
 }
 
-#' NUMBER_PARTNERS class from the number of distinct partner countries
-#' @param n_partners numeric vector (distinct partner countries per enterprise and flow).
-#' @export
-number_partners_from_count <- function(n_partners) {
-  .classify(n_partners, c(1, 2, 3, 6, 10, 15, 20, Inf),
-            c("P1", "P2", "P3T5", "P6T9", "P10T14", "P15T19", "PGE20"), "NUMBER_PARTNERS")
-}
-
 #' EXPORTS_INTENSITY class from exports and turnover
 #'
 #' Share = exports / turnover * 100, capped at 100. Enterprises without exports
@@ -48,7 +40,7 @@ exports_intensity_from_values <- function(exports, turnover) {
   if (!is.numeric(exports) || !is.numeric(turnover))
     stop("`exports` and `turnover` must be numeric.", call. = FALSE)
   share <- exports / turnover * 100
-  share <- replace_when(share,
+  share <- .rw_sandbox(share,
     exports == 0 ~ 0,
     exports > 0 & is.na(turnover) ~ NA_real_,
     exports > turnover ~ 100)

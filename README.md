@@ -44,8 +44,8 @@ The rows of every dataset are generated from the Matrix (all combinations of the
 
 One row per enterprise x flow x country x product, with the value `STAT_VAL` (strictly positive integers in base units), and exactly these columns (final Eurostat codes):
 `entid, ACTIVITY_3D (section letter + 3 digits, or _U), NUMBER_EMPL, TYPE_CONTROL,
-EXPORTS_INTENSITY, TYPE_TRADER, NUMBER_PARTNERS, TRADE_POPULATION, is_BRM, FLOW,
-country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
+EXPORTS_INTENSITY, TYPE_TRADER, TRADE_POPULATION, is_BRM, FLOW,
+country_isoalpha2 (partner), PRODUCT, STAT_VAL`.
 
 * The number of distinct `entid` must equal the number of traders. Private individuals, non-resident traders and
   traders without an id therefore need a pseudo id with a suffix specific to each individual trader (e.g. `PI_<suffix>`, `NRT_<suffix>`, `U_<suffix>`).
@@ -53,12 +53,33 @@ country_isoalpha2, geo_area, eco_area, PRODUCT, STAT_VAL`.
 * No missing values: `check_base_table()` only checks and never modifies, so any `NA` is an error. Unknown values must be `_U`.
   The helpers below set `NA` to `_U` with a warning stating how many values were set.
 * All other coded columns must use codes of the Matrix.
+* The partner `country_isoalpha2` must be a code of the table of partner countries of the package (`data-raw/counterpart_areas.csv`, from the Eurostat geonomenclature): the 249 officially assigned ISO 3166-1 alpha-2 codes, the reserved `IC` (Canary Islands, counted with Spain) and `UK` (counted as `GB`), `EL` (Greece, counted as `GR`), the user-defined codes `XC`, `XI`, `XK`, `XL`, `XS`, `XU`, and the special codes `QP`, `QR`, `QS`, `QV`, `QW`, `QY` and `QZ`. The package stops on any other code, because every trade must be assigned to a recognised country (there is no `_U` for COUNTERPART_AREA): double-check your codes, and contact the package maintainer if you suspect a mistake in the table. Territories without a code of their own count with their country (`GP` with `FR`). The codes `QQ`, `QU`, `QX` and `EA` also stop the package: the institute has to allocate this trade to the most relevant partner area before, recoding `QQ` to `QR` (intra-EU) or `QS` (extra-EU), `QU` to `QV` or `QW`, `QX` to `QY` or `QZ`, and `EA` (Ceuta and Melilla) to `XC` or `XL`.
+* The package derives the regional area of the partner, intra-EU (`B00`) or extra-EU (`D0`) and `W1` from the partner, so they are not part of the base table (see "Partner countries" below).
+* `NUMBER_PARTNERS` is not part of the base table either: the package counts the distinct partners of each enterprise by flow and by counterpart (`W1`, `B00` and `D0`; EFTA&CC countries only `W1`), following the compilers' manual (unknown partners of intra-EU trade count as one partner, those of extra-EU trade as another).
 * ACTIVITY_3D must be valid for the NACE revision of the year (Rev. 2 up to 2024, Rev. 2.1 from 2025).
 * PRODUCT must be valid for the CPA version of the year (CPA 2.1 up to 2024, CPA 2.2 from 2025).
 * `tec_setup()` stops if the Matrix is not the one of the year: it reads the NACE revision and the CPA version from the Overview sheet and compares them with the year.
 * Helpers to create the variables from raw data: `number_empl_from_employees()`,
-  `number_partners_from_count()`, `exports_intensity_from_values()`, `type_trader_from_flows()`,
+  `exports_intensity_from_values()`, `type_trader_from_flows()`,
   `trade_population()`, `add_section_letter()` (adds the section letter of NACE or CPA codes), `product_from_cpa()` (CPA division to the PRODUCT code of the Matrix: use it where you create PRODUCT, so the base table keeps the final codes).
+
+## Partner countries
+
+`data-raw/counterpart_areas.csv` (built into `sysdata.rda`) lists every accepted partner code (`iso_alpha2`, unique) with
+the code it counts as (`geonom_code`), its regional area, its EU membership (`eu_from`, `eu_to`) and the `source` of the code
+(ISO 3166-1 alpha-2 officially assigned or exceptionally reserved codes, or the user-assigned codes of the Eurostat
+geonomenclature, 2025 edition). A trade counts for the partner (`geonom_code`; a territory without a code of its own counts
+with its country, e.g. `GP` with `FR`), its regional area (B3 and B4), intra-EU (`B00`) or extra-EU (`D0`), and `W1`.
+
+* **Area `E0`**: the table lists `E0` (Europe as a whole) for every European country, EU member or not. `E0` is not a Matrix code and
+  never appears in a dataset: for the reference year the package assigns `G4` (European countries excluding the EU) to the countries
+  that are not EU members that year, and no regional area to the EU member states. The other areas (`F4`, `F1XF4`, `A5`, `A2`, `A7`,
+  `S3`, `S6`, `O2`) are used as listed.
+* **EU membership by year**: a country is a member for the whole reference year if it joined up to that year and did not leave in it.
+  The United Kingdom is therefore in `B00` up to 2019 and, from 2020, in `D0` and `G4`; Croatia is in `B00` from 2013. This is the
+  composition of the `B00` validation rules of Eurostat.
+* **Unknown partners**: `QR`, `QV`, `QY` count as `B09` (unknown intra-EU, part of `B00`) and `QP`, `QS`, `QW`, `QZ` as `D09`
+  (unknown extra-EU, part of `D0`). `QQ`, `QU`, `QX` and `EA` have no `geonom_code` and stop the package; `recode_to` says what to use.
 
 ## Notes
 
@@ -81,13 +102,14 @@ R code (`R/`):
 * `cpa.R`: `product_from_cpa()`, from CPA division to the PRODUCT code of the Matrix.
 * `activity.R`: activity aggregates and mapping (3-digit up to the aggregates).
 * `checks.R`: `check_base_table()`, the input checks on the base table.
+* `partners.R`: table of partner countries (areas, EU membership, special codes), counterpart codes and `NUMBER_PARTNERS`.
 * `rows.R`: row generator (rows, DSD dimension order, DATAFLOW) used by `fill_combinations()`.
 * `breakdowns.R`: `build_breakdowns()` and one function per table (`.tec_B1` to `.tec_B11`).
 * `fill.R`: generates the rows required by the Matrix, adds the missing combinations (zeros) and writes the fill report.
 * `priority.R`: priority tiers for secondary confidentiality (generic, activity, and the combined `.build_priority()`).
 * `engine.R`: rulebook reading and rule compilation; validation (`.run_validation()`, `.run_rule()`, `.check_ct()`); CONF constraints and the secondary step (`.fix_secondary_confidentiality()`, including the cleanup of redundant flags); overlap and propagation checks; dataset order.
 * `pipeline.R`: `run_validation_pipeline()` and saving the results and datasets.
-* `sysdata.rda`: internal data (NACE and CPA structure, reporting countries). Do not edit it by hand: change the CSVs in `data-raw/` and run `Rscript data-raw/build_sysdata.R` from the package root.
+* `sysdata.rda`: internal data (NACE and CPA structure, partner countries, reporting countries). Do not edit it by hand: change the CSVs in `data-raw/` and run `Rscript data-raw/build_sysdata.R` from the package root.
 
 Other folders:
 * `data-raw/`: source tables for `sysdata.rda` and the script that builds it (not part of the installed package).
