@@ -32,8 +32,8 @@ number_empl_from_employees <- function(employees) {
 #' EXPORTS_INTENSITY class from exports and turnover
 #'
 #' Share = exports / turnover * 100, capped at 100. Enterprises without exports
-#' get PC0 (also when turnover is unknown is not the case: unknown turnover with
-#' exports > 0 gives `_U`).
+#' get PC0, even if the turnover is unknown. Unknown turnover with exports > 0
+#' gives `_U`.
 #' @param exports,turnover numeric vectors (same unit); `turnover` NA if unknown.
 #' @export
 exports_intensity_from_values <- function(exports, turnover) {

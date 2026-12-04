@@ -7,7 +7,7 @@
 #' values); (3) secondary confidentiality (flags added, propagated along the
 #' overlap table); (4) check that flags are identical across linked records and
 #' not set outside the table; (5) final validation: everything must PASS.
-#' Nothing is saved here; see [save_results()].
+#' Nothing is saved here; see [save_datasets()] and [write_confidentiality_log()].
 #' @param datasets named list `B1`..`B11` (filled, see [fill_combinations()]).
 #' @param setup [tec_setup()] object (priority, year, sending country, Matrix path).
 #' @param rules_file exact path of the Eurostat validation rules workbook.
@@ -93,34 +93,35 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
   invisible(file)
 }
 
-#' Save datasets (.Rdata and SDMX-CSV) and the secondary confidentiality log
+#' Save a list of datasets as .Rdata and/or csv
 #'
-#' The .csv of each dataset follows the Eurostat format: semicolon-separated, CRLF between
-#' records, UTF-8, no quotes, empty missing values.
-#' @param result output of [run_validation_pipeline()] (or a list `datasets`, `log`).
+#' Works for any step (breakdowns, filled combinations, final datasets). With `format = "csv"`
+#' each dataset follows the Eurostat format: semicolon-separated, CRLF between records, UTF-8,
+#' no quotes, empty missing values. With `format = "Rdata"` each dataset is saved as an object
+#' with the name of the dataset (`B1`...) in `B1.Rdata`.
+#' @param datasets named list (`B1`...), e.g. `breakdowns`, `filled$filled` or `result$datasets`.
 #' @param dir output directory (created if needed).
+#' @param format `"Rdata"` (default), `"csv"` or both (`c("Rdata", "csv")`).
 #' @export
-save_results <- function(result, dir) {
+save_datasets <- function(datasets, dir, format = "Rdata") {
+  format <- match.arg(format, c("Rdata", "csv"), several.ok = TRUE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  for (b in names(result$datasets)) {
-    assign(b, result$datasets[[b]])
-    save(list = b, file = file.path(dir, paste0(b, ".Rdata")))
-    .write_sdmx_csv(result$datasets[[b]], file.path(dir, paste0(b, ".csv")))
+  for (b in names(datasets)) {
+    if ("Rdata" %in% format) {
+      assign(b, datasets[[b]])
+      save(list = b, file = file.path(dir, paste0(b, ".Rdata")))
+    }
+    if ("csv" %in% format) .write_sdmx_csv(datasets[[b]], file.path(dir, paste0(b, ".csv")))
   }
-  utils::write.table(result$log, file.path(dir, "secondary_confidentiality_log.csv"), sep = ";", dec = ".",
-                     row.names = FALSE, na = "", fileEncoding = "UTF-8")
   invisible(dir)
 }
 
-#' Save a list of datasets as one .Rdata per dataset
-#' @param datasets named list (`B1`...).
-#' @param dir output directory (created if needed).
+#' Write the secondary confidentiality log
+#' @param log element `log` of [run_validation_pipeline()].
+#' @param file path of the csv file (semicolon-separated, UTF-8); its folder is created if needed.
 #' @export
-save_datasets <- function(datasets, dir) {
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  for (b in names(datasets)) {
-    assign(b, datasets[[b]])
-    save(list = b, file = file.path(dir, paste0(b, ".Rdata")))
-  }
-  invisible(dir)
+write_confidentiality_log <- function(log, file) {
+  dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
+  utils::write.table(log, file, sep = ";", dec = ".", row.names = FALSE, na = "", fileEncoding = "UTF-8")
+  invisible(file)
 }

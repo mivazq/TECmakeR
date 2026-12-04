@@ -40,5 +40,5 @@ inter-dataset consistency of the input (identical records must have identical
 values); (3) secondary confidentiality (flags added, propagated along the
 overlap table); (4) check that flags are identical across linked records and
 not set outside the table; (5) final validation: everything must PASS.
-Nothing is saved here; see [save_results()].
+Nothing is saved here; see [save_datasets()] and [write_confidentiality_log()].
 }

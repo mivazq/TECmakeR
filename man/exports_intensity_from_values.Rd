@@ -11,6 +11,6 @@ exports_intensity_from_values(exports, turnover)
 }
 \description{
 Share = exports / turnover * 100, capped at 100. Enterprises without exports
-get PC0 (also when turnover is unknown is not the case: unknown turnover with
-exports > 0 gives `_U`).
+get PC0, even if the turnover is unknown. Unknown turnover with exports > 0
+gives `_U`.
 }

@@ -2,15 +2,20 @@
 % Please edit documentation in R/pipeline.R
 \name{save_datasets}
 \alias{save_datasets}
-\title{Save a list of datasets as one .Rdata per dataset}
+\title{Save a list of datasets as .Rdata and/or csv}
 \usage{
-save_datasets(datasets, dir)
+save_datasets(datasets, dir, format = "Rdata")
 }
 \arguments{
-\item{datasets}{named list (`B1`...).}
+\item{datasets}{named list (`B1`...), e.g. `breakdowns`, `filled$filled` or `result$datasets`.}
 
 \item{dir}{output directory (created if needed).}
+
+\item{format}{`"Rdata"` (default), `"csv"` or both (`c("Rdata", "csv")`).}
 }
 \description{
-Save a list of datasets as one .Rdata per dataset
+Works for any step (breakdowns, filled combinations, final datasets). With `format = "csv"`
+each dataset follows the Eurostat format: semicolon-separated, CRLF between records, UTF-8,
+no quotes, empty missing values. With `format = "Rdata"` each dataset is saved as an object
+with the name of the dataset (`B1`...) in `B1.Rdata`.
 }
