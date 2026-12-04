@@ -57,12 +57,12 @@ Users can also pass a naive function that always returns a specific value, e.g. 
 ## Base table contract
 
 One row per _legal unit_ x _flow_ x _country_ x _product_, with columns named exactly as follows:
-* *Identifying variables expected:*
+* **Identifying variables expected:**
   * `legalunit_id`
   * `FLOW`
   * `country_isoalpha2`
   * `PRODUCT`
-* *Enterprise level variables expected:*
+* **Enterprise level variables expected:**
   * `enterprise_id`
   * `activity_3d`
   * `NUMBER_EMPL`
@@ -71,7 +71,7 @@ One row per _legal unit_ x _flow_ x _country_ x _product_, with columns named ex
   * `TYPE_TRADER`
   * `TRADE_POPULATION`
   * `is_BRM`
-* *Value variable expected:*
+* **Value variable expected:**
   * `STAT_VAL`
   
 More details about the columns:
