@@ -83,12 +83,20 @@ More details about the columns:
 * `is_BRM` must be a logical indicator at the enterprise level, taking the value `TRUE` for enterprises with missing business register characteristics as defined in compilers' manual.
 * The concepts not listed here are generated automatically within the package (e.g. `ACTIVITY`, `COUNTERPART_AREA`, `NUMBER_PARTNERS`, `TOP_ENTERPRISES`).
 
-Helpers provided by the package to create some Eurostat concepts from raw data: `number_empl_from_employees()` [`NUMBER_EMPL`], `exports_intensity_from_values()` [`EXPORTS_INTENSITY`], `type_trader_from_flows()` [`TYPE_TRADER`], `trade_population()` [`TRADE_POPULATION` & `is_BRM`], `add_section_letter()` [useful for `PRODUCT` or `activity_3d`], `product_from_cpa()` [`PRODUCT`].
+There are some helper functions provided by the package to generate some of the Eurostat concepts from raw data:
+| Helper                            |   | Generates...                            |
+|:----------------------------------|:--|:----------------------------------------|
+| `number_empl_from_employees()`    | → | `NUMBER_EMPL`                           |
+| `exports_intensity_from_values()` | → | `EXPORTS_INTENSITY`                     |
+| `type_trader_from_flows()`        | → | `TYPE_TRADER`                           |
+| `trade_population()`              | → | `TRADE_POPULATION` & `is_BRM`           |
+| `product_from_cpa()`              | → | `PRODUCT`                               |
+| _`add_section_letter()`_          | → | _Useful for `PRODUCT` or `activity_3d`_ |
 
 ## Legal units and enterprises
 
 * **Missing ids**: private individuals (`PI`) and non-resident traders (`NRT`) are only counted as traders, and unknown traders (`_U`) are only summed in B11. So `enterprise_id` may be missing for `PI`, `NRT` and `_U`, and `legalunit_id` for `_U`; every other population needs both (though they are allowed to be identical).
-* **Pseudo traders**: each `PI` and `NRT` trader needs a `legalunit_id` with a suffix specific to the individual trader (e.g. `PI_<suffix>`, `NRT_<suffix>`), otherwise they would be counted as one trader.
+* **Pseudo traders**: each `PI` and `NRT` trader needs a `legalunit_id` with a suffix specific to the individual trader (e.g. `PI_<suffix>`, `NRT_<suffix>`), otherwise they would be counted as one single trader.
 * **Internal handling**: the package sets the `enterprise_id` of `PI` and `NRT` to their `legalunit_id`, and both ids of `_U` to the placeholder `UNKNOWN`, so these rows never carry a missing value into the breakdowns.
 * **`TRDR` and `ENT`**: in B11, `TRDR` count should never be below the `ENT` one for the same population. If it is, the package warns that this is suspicious (no error).
 
