@@ -19,7 +19,10 @@ test_that("invalid divisions are errors; the CPA version follows the year", {
   expect_equal(product_from_cpa("45", setup(2024)), "CPA_C33_FTV")
 })
 
-test_that("_U is kept and NA becomes _U with a warning", {
+test_that("_U is kept and NA becomes _U with a warning naming the variable (PRODUCT, activity_3d)", {
   expect_warning(r <- product_from_cpa(c("10", "_U", NA), setup(2025)), "PRODUCT: 1 missing value\\(s\\) set to '_U'")
   expect_equal(r, c("CPA_C10", "_U", "_U"))
+  expect_warning(r <- add_section_letter(c("46", "_U", NA, NA), "nace", setup(2025)),
+                 "activity_3d: 2 missing value\\(s\\) set to '_U'")
+  expect_equal(r, c("G46", "_U", "_U", "_U"))
 })

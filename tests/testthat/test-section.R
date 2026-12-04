@@ -12,8 +12,3 @@ test_that("section letters follow the version of the year; codes with a letter a
   expect_error(add_section_letter("H461", "nace", setup(2025)), "Section letter does not match")
 })
 
-test_that("_U is kept and NA becomes _U with a warning", {
-  expect_warning(r <- add_section_letter(c("46", "_U", NA, NA), "nace", setup(2025)),
-                 "activity_3d: 2 missing value\\(s\\) set to '_U'")
-  expect_equal(r, c("G46", "_U", "_U", "_U"))
-})

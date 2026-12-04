@@ -4,8 +4,25 @@
 \name{TECmakeR-package}
 \alias{TECmakeR}
 \alias{TECmakeR-package}
-\title{TECmakeR: Produce and Validate ITGS Trade by Enterprise Characteristics (TEC) Datasets}
+\title{TECmakeR: Produce and Validate Eurostat ITGS Trade by Enterprise Characteristics (TEC) Datasets}
 \description{
-Tools to build the Eurostat ITGS_TEC breakdowns (B1-B11) from an enterprise-level base table, fill all required combinations, validate them against the Eurostat rules and apply secondary confidentiality. Configuration (code lists, priorities) is read from the DSD Matrix that Eurostat delivers every year.
+Produces the Eurostat ITGS_TEC (International Trade in Goods - Trade by Enterprise Characteristics) datasets. From a base table at the legal-unit x flow x country x product level it builds the breakdowns B1 to B11, fills all combinations required by the Eurostat templates, validates the datasets against the Eurostat validation rules and the inter-dataset consistency checks, applies secondary confidentiality and writes the results in the Eurostat transmission format (SDMX-CSV). The requirements of each year (code lists, breakdown layout, activity aggregates, validation rules) are read from the files that Eurostat delivers to the reporting countries: the DSD Matrix, the validation rules and the inter-dataset consistency tables.
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/mivazq/TECmakeR}
+  \item Report bugs at \url{https://github.com/mivazq/TECmakeR/issues}
+}
+
+}
+\author{
+\strong{Maintainer}: Miguel Vazquez \email{miguelvazquez0811@gmail.com}
+
+Authors:
+\itemize{
+  \item Miguel Vazquez \email{miguelvazquez0811@gmail.com}
+}
+
 }
 \keyword{internal}

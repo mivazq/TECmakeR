@@ -49,7 +49,7 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
 
   validation1 <- .run_validation(fixed$datasets, rules, mask, metadata)
   if (any(validation1$results$STATUS != "PASS")) {
-    problems <- subset(validation1$results, STATUS != "PASS")
+    problems <- validation1$results[validation1$results$STATUS != "PASS", ]
     print(stats::aggregate(n ~ STATUS + RULE_ID + BREAKDOWN, cbind(problems, n = 1), sum), row.names = FALSE)
     stop(nrow(problems), " results are not PASS (see above): nothing was saved.", call. = FALSE)
   }

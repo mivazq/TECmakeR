@@ -137,7 +137,9 @@ R code (`R/`):
 * `fill.R`: generates the rows required by the Matrix, adds the missing combinations (zeros) and writes the fill report.
 * `priority.R`: priority tiers for secondary confidentiality.
 * `engine.R`: reading and compilation of the Eurostat rules, validation, secondary confidentiality (including the cleanup of redundant flags), overlap and propagation checks.
-* `pipeline.R`: `run_validation_pipeline()`, `save_datasets()` and `write_confidentiality_log()`.
+* `rulebook.R`, `rules.R`, `validation.R`: reading and compilation of the Eurostat rules, and validation of the datasets.
+* `secondary_confidentiality.R`: secondary confidentiality (including the cleanup of redundant flags).
+* `overlaps.R`: overlap and propagation checks between datasets.
 * `sysdata.rda`: internal data (NACE and CPA structure, partner countries, reporting countries).
 
 Other folders:

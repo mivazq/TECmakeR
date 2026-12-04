@@ -39,11 +39,12 @@ test_that("no breakdown is built from a base table that fails the check", {
 })
 
 test_that("partner codes must be in the table and assigned", {
+  local_fake_partners()
   b <- mk(); b$country_isoalpha2 <- "ZZ"
   expect_error(check_base_table(b, setup), "not in the table of partner countries.*maintainer")
-  b$country_isoalpha2 <- "QQ"
-  expect_error(check_base_table(b, setup), "QQ to QR or QS")
-  b$country_isoalpha2 <- "QR"; expect_no_error(check_base_table(b, setup))
+  b$country_isoalpha2 <- "XQ"
+  expect_error(check_base_table(b, setup), "XQ to QA or QB")
+  b$country_isoalpha2 <- "QA"; expect_no_error(check_base_table(b, setup))
 })
 test_that("a legal unit belongs to exactly one enterprise; the two ids may be identical", {
   b <- rbind(mk(), transform(mk(), enterprise_id = "2"))

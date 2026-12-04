@@ -40,7 +40,7 @@ exports_intensity_from_values <- function(exports, turnover) {
   if (!is.numeric(exports) || !is.numeric(turnover))
     stop("`exports` and `turnover` must be numeric.", call. = FALSE)
   share <- exports / turnover * 100
-  share <- replace_when(share,
+  share <- dplyr::replace_when(share,
     exports == 0 ~ 0,
     exports > 0 & is.na(turnover) ~ NA_real_,
     exports > turnover ~ 100)
