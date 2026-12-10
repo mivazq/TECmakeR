@@ -21,7 +21,8 @@
 #' (the helpers that build the variables, e.g. [number_empl_from_employees()], set them to `_U`),
 #' except `enterprise_id` for the trade populations `PI`, `NRT` and `_U`, and `legalunit_id` for `_U`.
 #' `legalunit_id` (the traders, counted as `TRDR`) and `enterprise_id` (counted as `ENT`) may be identical,
-#' but a legal unit must belong to exactly one enterprise.
+#' but a legal unit must belong to exactly one enterprise. The firm variables (`activity_3d`, `NUMBER_EMPL`,
+#' `TYPE_CONTROL`, `EXPORTS_INTENSITY`, `TYPE_TRADER`, `TRADE_POPULATION`, `is_BRM`) must have one value per `enterprise_id`.
 #' The partner (`country_isoalpha2`) must be a code of the table of partner countries of the package,
 #' otherwise the package stops (see `data-raw/counterpart_areas.csv`).
 #' `STAT_VAL` must be positive integers (no decimals, negatives or zeros)
@@ -68,6 +69,21 @@ check_base_table <- function(base, setup) {
   if (length(multi)) stop(sprintf(
     "legalunit_id: %d legal unit(s) belong to more than one enterprise_id, e.g. %s. A legal unit belongs to exactly one enterprise.",
     length(multi), toString(utils::head(multi, 5))), call. = FALSE)
+
+  # the firm variables are those of the enterprise: one value per enterprise_id
+  firm_vars <- c("activity_3d", "NUMBER_EMPL", "TYPE_CONTROL", "EXPORTS_INTENSITY", "TYPE_TRADER",
+                 "TRADE_POPULATION", "is_BRM")
+  ent <- unique(base[!is.na(base$enterprise_id), c("enterprise_id", firm_vars)])
+  n_multi <- vapply(firm_vars, function(v) sum(duplicated(unique(ent[c("enterprise_id", v)])$enterprise_id)),
+                    integer(1))
+  if (any(n_multi > 0)) {
+    v <- names(n_multi)[n_multi > 0][1]
+    e <- unique(ent[c("enterprise_id", v)])$enterprise_id
+    stop(sprintf(
+      "Firm variables must have one value per enterprise_id, but %s. For example enterprise_id %s has several values of %s. Otherwise the enterprise is counted in several cells.",
+      toString(sprintf("%s differs within %d enterprise(s)", names(n_multi)[n_multi > 0], n_multi[n_multi > 0])),
+      e[duplicated(e)][1], v), call. = FALSE)
+  }
 
   # code validity against the Matrix
   # (rows outside the BR population only feed B11, where `_U` is a possible value)

@@ -9,9 +9,9 @@ codes <- list(
   PRODUCT = data.frame(code = c("P", "_U", "_T"), B1 = TRUE))
 setup <- list(codes = codes, year = 2025)
 mk <- function() data.frame(legalunit_id = "1", enterprise_id = "1", activity_3d = "C101", NUMBER_EMPL = "ELT10", TYPE_CONTROL = "D",
-  EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", TRADE_POPULATION = "BR",
-  is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE",
-  PRODUCT = "P", STAT_VAL = 5, stringsAsFactors = FALSE)
+                            EXPORTS_INTENSITY = "PC0", TYPE_TRADER = "TWT", TRADE_POPULATION = "BR",
+                            is_BRM = FALSE, FLOW = "X", country_isoalpha2 = "DE",
+                            PRODUCT = "P", STAT_VAL = 5, stringsAsFactors = FALSE)
 test_that("missing values are an error, nothing is modified", {
   b <- mk(); b$NUMBER_EMPL <- NA_character_
   expect_error(check_base_table(b, setup), "Missing values are not allowed.*NUMBER_EMPL \\(1\\)")
@@ -61,4 +61,11 @@ test_that("ids may be missing only where B11 does not count them", {
   expect_no_error(check_base_table(u, setup))                                   # _U: no ids at all
   expect_error(check_base_table(transform(mk(), enterprise_id = NA_character_), setup),
                "enterprise_id \\(1\\).*PI, NRT or _U")                         # BR needs both
+})
+
+test_that("firm variables must have one value per enterprise", {
+  b <- rbind(mk(), transform(mk(), legalunit_id = "2", NUMBER_EMPL = "_U"))
+  expect_error(check_base_table(b, setup), "NUMBER_EMPL differs within 1 enterprise")
+  b <- rbind(mk(), transform(mk(), legalunit_id = "2"))                        # same values: fine
+  expect_no_error(check_base_table(b, setup))
 })
