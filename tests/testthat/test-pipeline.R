@@ -14,17 +14,22 @@ test_that("a warning says that no secondary confidentiality is applied when no c
   expect_silent(.warn_no_primary(list(B1 = data.frame(CONF_STATUS = c("F", "F")), B2 = data.frame(CONF_STATUS = "C"))))
 })
 
-test_that("save_datasets writes Rdata and/or csv per dataset; the log has its own writer", {
+test_that("save_datasets writes rds and/or csv per dataset, named after the DATAFLOW; the log has its own writer", {
   ds <- list(B1 = data.frame(A = c("x", "y"), OBS_VALUE = c(1e6, NA)), B2 = data.frame(A = "z", OBS_VALUE = 2))
-  d1 <- tempfile(); save_datasets(ds, d1)
-  expect_setequal(list.files(d1), c("B1.Rdata", "B2.Rdata"))
-  e <- new.env(); load(file.path(d1, "B1.Rdata"), envir = e)
-  expect_equal(e$B1, ds$B1)
+  d1 <- tempfile(); save_datasets(ds, d1)     # no DATAFLOW yet: named after the list element
+  expect_setequal(list.files(d1), c("B1.rds", "B2.rds"))
+  expect_equal(readRDS(file.path(d1, "B1.rds")), ds$B1)
   d2 <- tempfile(); save_datasets(ds, d2, format = "csv")
   expect_setequal(list.files(d2), c("B1.csv", "B2.csv"))
-  d3 <- tempfile(); save_datasets(ds, d3, format = c("Rdata", "csv"))
+  d3 <- tempfile(); save_datasets(ds, d3, format = c("rds", "csv"))
   expect_length(list.files(d3), 4)
-  expect_error(save_datasets(ds, tempfile(), format = "xlsx"))
+  expect_error(save_datasets(ds, tempfile(), format = "Rdata"))
+  fl <- list(B7 = data.frame(DATAFLOW = "ESTAT:COMEXT_TEC2B7_A(1.0)", OBS_VALUE = 1),
+             B8 = data.frame(DATAFLOW = "ESTAT:COMEXT_TECB8_A(3.0)", OBS_VALUE = 1))
+  d4 <- tempfile(); save_datasets(fl, d4, format = c("rds", "csv"))
+  expect_setequal(list.files(d4), c("COMEXT_TEC2B7_A.rds", "COMEXT_TEC2B7_A.csv",
+                                    "COMEXT_TECB8_A.rds", "COMEXT_TECB8_A.csv"))
+  expect_error(save_datasets(list(B7 = data.frame(DATAFLOW = c("ESTAT:X_A(1.0)", "ESTAT:Y_A(1.0)"))), tempfile()), "one DATAFLOW")
   f <- file.path(tempfile(), "log.csv")
   write_confidentiality_log(data.frame(dataset = "B1", n = 1L), f)
   expect_equal(readLines(f), c('"dataset";"n"', '"B1";1'))

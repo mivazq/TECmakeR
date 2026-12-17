@@ -38,8 +38,8 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
   }
 
   fixed <- .fix_secondary_confidentiality(datasets, rules, mask, priority = setup$priority,
-                                         flag = flag, order = order, overlap = overlap,
-                                         cleanup = cleanup)
+                                          flag = flag, order = order, overlap = overlap,
+                                          cleanup = cleanup)
   propagation <- .check_propagation(fixed, overlap)
   if (propagation$summary[["records_with_different_flags"]] > 0 || propagation$summary[["not_in_table"]] > 0) {
     print(propagation$summary)
@@ -93,27 +93,41 @@ run_validation_pipeline <- function(datasets, setup, rules_file, overlap_file, f
   invisible(file)
 }
 
-#' Save a list of datasets as .Rdata and/or csv
+#' Save a list of datasets as .rds and/or csv
 #'
 #' Works for any step (breakdowns, filled combinations, final datasets). With `format = "csv"`
 #' each dataset follows the Eurostat format: semicolon-separated, CRLF between records, UTF-8,
-#' no quotes, empty missing values. With `format = "Rdata"` each dataset is saved as an object
-#' with the name of the dataset (`B1`...) in `B1.Rdata`.
+#' no quotes, empty missing values. With `format = "rds"` each dataset is saved with
+#' [saveRDS()] (read it back with [readRDS()]).
+#'
+#' The file name is the dataflow of the dataset without the agency and the version, as in the
+#' Eurostat transmissions: `COMEXT_TEC2B7_A` for `ESTAT:COMEXT_TEC2B7_A(1.0)` (from 2025) or
+#' `COMEXT_TECB7_A` for `ESTAT:COMEXT_TECB7_A(3.0)` (up to 2024). The dataflow is read from the
+#' `DATAFLOW` column, which is added by [fill_combinations()]; datasets that do not have it yet
+#' (the output of [build_breakdowns()]) are saved under the name of the list element (`B7`).
 #' @param datasets named list (`B1`...), e.g. `breakdowns`, `filled$filled` or `result$datasets`.
 #' @param dir output directory (created if needed).
-#' @param format `"Rdata"` (default), `"csv"` or both (`c("Rdata", "csv")`).
+#' @param format `"rds"` (default), `"csv"` or both (`c("rds", "csv")`).
 #' @export
-save_datasets <- function(datasets, dir, format = "Rdata") {
-  format <- match.arg(format, c("Rdata", "csv"), several.ok = TRUE)
+save_datasets <- function(datasets, dir, format = "rds") {
+  format <- match.arg(format, c("rds", "csv"), several.ok = TRUE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   for (b in names(datasets)) {
-    if ("Rdata" %in% format) {
-      assign(b, datasets[[b]])
-      save(list = b, file = file.path(dir, paste0(b, ".Rdata")))
-    }
-    if ("csv" %in% format) .write_sdmx_csv(datasets[[b]], file.path(dir, paste0(b, ".csv")))
+    file <- file.path(dir, .dataset_file_name(datasets[[b]], b))
+    if ("rds" %in% format) saveRDS(datasets[[b]], paste0(file, ".rds"))
+    if ("csv" %in% format) .write_sdmx_csv(datasets[[b]], paste0(file, ".csv"))
   }
   invisible(dir)
+}
+
+# File name (without extension) of a dataset: its DATAFLOW without agency and version
+# ("ESTAT:COMEXT_TEC2B7_A(1.0)" -> "COMEXT_TEC2B7_A"); the name `b` of the dataset if it has none yet.
+.dataset_file_name <- function(df, b) {
+  if (!"DATAFLOW" %in% names(df)) return(b)
+  flow <- unique(as.character(df$DATAFLOW))
+  if (length(flow) != 1L || is.na(flow))
+    stop("Dataset ", b, " must have exactly one DATAFLOW to name its file.", call. = FALSE)
+  sub("\\(.*$", "", sub("^[^:]*:", "", flow))
 }
 
 #' Write the secondary confidentiality log

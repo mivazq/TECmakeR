@@ -9,6 +9,8 @@ The Eurostat requirements for each breakdown (code lists, which variables are de
 * Validation_rules
 * Inter_dataset_consistency
 
+The package was built to produce the TEC breakdowns in the structure valid from 2025 (DSD Matrix 2.0, NACE Rev. 2.1, CPA 2.2, dataflows `COMEXT_TEC2B*_A`). Years up to 2024 are supported by the same code (NACE Rev. 2, CPA 2.1, dataflows `COMEXT_TECB*_A`), but the package may or may not work for formats before 2022, as they were not tested.
+
 Requires dplyr >= 1.2.0.
 
 ## Workflow
